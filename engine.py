@@ -13,7 +13,8 @@ from collections import Counter
 from pathlib import Path
 
 from media import create_preview, extract_audio
-from subtitles import cleaned_text, save_generated, subtitle_lines
+from recognition import retry_uncertain
+from subtitles import cleaned_text, save_generated
 
 
 MODELS = {
@@ -36,15 +37,6 @@ WEIGHTS_SHA256 = {
 M2M_LANGUAGES = set("af am ar ast az ba be bg bn br bs ca ceb cs cy da de el en es et fa ff fi fr fy ga gd gl gu ha he hi hr ht hu hy id ig ilo is it ja jv ka kk km kn ko lb lg ln lo lt lv mg mk ml mn mr ms my ne nl no ns oc or pa pl ps pt ro ru sd si sk sl so sq sr ss su sv sw ta th tl tn tr uk ur uz vi wo xh yi yo zh zu".split())
 SAMPLE_RATE = 16_000
 CPU_THREADS = min(4, max(1, (os.cpu_count() or 4) - 1))
-SPOKEN_FORMS = {
-    "ඔබගේ": "ඔයාගේ", "ඔබේ": "ඔයාගේ", "ඔබට": "ඔයාට", "ඔබව": "ඔයාව", "ඔබ": "ඔයා",
-    "මාගේ": "මගේ", "මෙය": "මේක", "එය": "ඒක", "තැබුවෙමි": "තිබ්බා",
-    "යන්නෙමි": "යන්නම්", "කරන්නෙමි": "කරන්නම්", "එන්නෙමි": "එන්නම්",
-}
-WORD_EDGE = r"\w\u0d80-\u0dff\u200c\u200d"
-FORMAL_WORD = re.compile(rf"(?<![{WORD_EDGE}])(?:{'|'.join(SPOKEN_FORMS)})(?![{WORD_EDGE}])")
-POLITE_IMPERATIVES = {"වහපන්": "වහන්න", "කරපන්": "කරන්න", "බලපන්": "බලන්න", "කියපන්": "කියන්න", "ගනින්": "ගන්න", "දියන්": "දෙන්න", "හිටපන්": "ඉන්න"}
-ROUGH_WORD = re.compile(rf"(?<![{WORD_EDGE}])(?:{'|'.join(POLITE_IMPERATIVES)})(?![{WORD_EDGE}])")
 
 
 def emit(kind, **fields):
@@ -232,9 +224,12 @@ def recognize(path, length, windows, settings, translate_unsupported=False, span
                 transcript, info = model.transcribe(audio, **options)
                 language = translation_language(info.language)
                 if translate_unsupported and language not in M2M_LANGUAGES:
-                    options["language"] = info.language
-                    transcript, _ = model.transcribe(audio, task="translate", **options)
+                    options.update(language=info.language, task="translate")
+                    transcript, _ = model.transcribe(audio, **options)
                     language = "en"
+                speech_review = False
+                if settings.get("action") == "generate" and padded_end - padded <= 13_000:
+                    transcript, speech_review = retry_uncertain(model, audio, options, info.language, transcript)
                 words = []
                 for segment in transcript:
                     if segment.words:
@@ -255,6 +250,9 @@ def recognize(path, length, windows, settings, translate_unsupported=False, span
                     inspected = min(finish - begin, max(0, round(segment.end * 1000 + padded) - begin))
                     emit("progress", stage=f"Recognizing dialogue ({info.language.upper()})", percent=min(99, round((completed + inspected) * 100 / total)))
                 lines = join_words(words, language)
+                if speech_review:
+                    for line in lines:
+                        line["speechReview"] = True
                 if lines:
                     heard[info.language] += finish - begin
                 if multi:
@@ -299,89 +297,140 @@ def english_model(cache):
     return converted
 
 
-def to_sinhala(source, settings):
+def translation_pass(backend, entries, settings):
+    """Decode one model at a time. Each entry keeps its original cue index."""
     import ctranslate2
     import sentencepiece
 
-    def load(folder, tokenizer_name):
-        emit("progress", stage="Loading Sinhala translation model", percent=None)
-        translator = ctranslate2.Translator(str(folder), device="cpu", compute_type="int8", intra_threads=CPU_THREADS, inter_threads=1)
-        tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(folder / tokenizer_name))
-        return translator, tokenizer
+    cache = settings["modelCache"]
+    if backend == "hplt":
+        folder, name = english_model(cache), "model.en-si.spm"
+    elif backend == "madlad":
+        folder, name = model_files("madlad", cache), "spiece.model"
+    else:
+        folder, name = model_files("translation", cache), "sentencepiece.bpe.model"
+    emit("progress", stage="Loading Sinhala translation model", percent=None)
+    translator = ctranslate2.Translator(str(folder), device="cpu", compute_type="int8",
+                                       intra_threads=CPU_THREADS, inter_threads=1)
+    tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(folder / name))
+    for index in range(0, len(entries), 12):
+        group = entries[index:index + 12]
+        encoded = []
+        for _, language, text, _ in group:
+            tokens = tokenizer.encode(text, out_type=str)
+            if backend == "m2m":
+                tokens = [f"__{language}__", *tokens, "</s>"]
+            elif backend == "madlad":
+                tokens = tokenizer.encode("<2si> " + text, out_type=str) + ["</s>"]
+            encoded.append(tokens)
+        options = dict(beam_size=2 if backend == "madlad" else 4, max_decoding_length=144,
+                       no_repeat_ngram_size=3, return_scores=True, num_hypotheses=2)
+        if backend == "m2m":
+            options["target_prefix"] = [[f"__{target}__"] for _, _, _, target in group]
+        for entry, result in zip(group, translator.translate_batch(encoded, **options)):
+            choices = []
+            for tokens, score in zip(result.hypotheses, result.scores):
+                tokens = [t for t in tokens if t not in {"__si__", "__en__", "<pad>", "</s>"}]
+                choices.append((tokenizer.decode(tokens).strip(), score))
+            yield entry, choices
+        emit("progress", stage="Translating dialogue to Sinhala",
+             percent=round(min(index + 12, len(entries)) * 100 / len(entries)))
+
+
+def to_sinhala(source, settings):
+    from spoken import (alternative_english, contextual_answer, dialogue_parts, gloss,
+                        spoken_sinhala, select_translations)
 
     detailed = settings.get("translationMode") == "detailed"
-    groups = {}
-    translations = {}
-    uncertain = set()
-    for position, cue in enumerate(source):
-        if cue["language"] == "si":
-            translations[position] = cue["text"]
+    choices = [[] for _ in source]
+    english = {}
+    primary = []
+    for pos, cue in enumerate(source):
+        language, text = cue["language"], cue["text"]
+        if language == "si":
             continue
-        backend = "madlad" if detailed else "hplt" if cue["language"] == "en" else "m2m"
-        groups.setdefault(backend, []).append((position, cue))
+        if language == "en":
+            english[pos] = text
+        if detailed:
+            primary.append((pos, language, text, "si"))
+        elif language != "en":
+            # The direct route preserves the original phrasing. A second
+            # English reading lets the dialogue model propose alternatives.
+            primary.extend([(pos, language, text, "si"), (pos, language, gloss(text, language), "en")])
 
-    # Keep just one translation model resident. Original positions preserve
-    # the dialogue order even when speakers alternate between languages.
-    cache = settings["modelCache"]
-    for backend, entries in groups.items():
-        if backend == "madlad":
-            translator, tokenizer = load(model_files("madlad", cache), "spiece.model")
-        elif backend == "hplt":
-            translator, tokenizer = load(english_model(cache), "model.en-si.spm")
-        else:
-            translator, tokenizer = load(model_files("translation", cache), "sentencepiece.bpe.model")
-        for index in range(0, len(entries), 12):
-            group = entries[index:index + 12]
-            # A leading subtitle dash gives HPLT dialogue context without
-            # merging speakers or losing the mapping to Whisper timestamps.
-            prompted = {position for position, cue in group if backend == "hplt" and cue["text"][:1].isalpha()}
-            encoded = [tokenizer.encode(("- " if position in prompted else "") + cue["text"], out_type=str) for position, cue in group]
-            options = {"beam_size": 4, "max_decoding_length": 144, "no_repeat_ngram_size": 3}
-            if backend == "m2m":
-                encoded = [[f"__{cue['language']}__", *tokens, "</s>"] for tokens, (_, cue) in zip(encoded, group)]
-                options["target_prefix"] = [["__si__"]] * len(encoded)
-                options["return_scores"] = True
-            elif backend == "madlad":
-                encoded = [tokenizer.encode("<2si> " + cue["text"], out_type=str) + ["</s>"] for _, cue in group]
-                options["beam_size"] = 2
+    if primary:
+        direct = {}
+        for (pos, _, _, target), hypotheses in translation_pass("madlad" if detailed else "m2m", primary, settings):
+            if target == "en":
+                text, score = hypotheses[0]
+                if score >= -1 and re.search("[A-Za-z]", text):
+                    english[pos] = text
             else:
-                options.update(beam_size=2, return_scores=True)
-            for (position, cue), result in zip(group, translator.translate_batch(encoded, **options)):
-                tokens = [token for token in result.hypotheses[0] if token not in {"__si__", "<pad>", "</s>"}]
-                translated = FORMAL_WORD.sub(lambda match: SPOKEN_FORMS[match[0]], tokenizer.decode(tokens).strip())
-                if position in prompted:
-                    translated = re.sub(r"^[-–—]\s*", "", translated)
-                # Length-normalized scores are a review hint, not a guarantee.
-                if ((backend == "hplt" and result.scores[0] < -1.0)
-                        or (backend == "m2m" and result.scores[0] < -0.85)):
-                    uncertain.add(position)
-                if cue["language"] == "en" and re.search(r"\bplease\b", cue["text"], re.IGNORECASE):
-                    translated = ROUGH_WORD.sub(lambda match: POLITE_IMPERATIVES[match[0]], translated)
-                translations[position] = translated
-            emit("progress", stage="Translating dialogue to Sinhala", percent=round(len(translations) * 100 / len(source)))
-        del translator, tokenizer
+                direct[pos] = hypotheses
+        for pos, hypotheses in direct.items():
+            for text, score in hypotheses:
+                choices[pos].append((spoken_sinhala(text, english.get(pos, "")), score, "direct"))
         gc.collect()
 
-    output = []
-    for position, cue in enumerate(source):
-        translated = translations[position]
-        has_sinhala = any("\u0d80" <= letter <= "\u0dff" for letter in translated)
-        source_is_text = any(letter.isalpha() for letter in cue["text"])
-        text = subtitle_lines(translated or cue["text"])
-        tokens = re.findall(r"[\w\u0d80-\u0dff]+", translated)
-        repeated = any(len(token) >= 3 and count >= 3 and count * 2 >= len(tokens) for token, count in Counter(tokens).items())
-        review = position in uncertain or not translated or (source_is_text and not has_sinhala) or "\ufffd" in translated or "<unk>" in translated or "⁇" in translated or repeated
-        output.append({**cue, "text": text, "source": cue["text"], "review": review})
-    return output
+    if not detailed and english and all(cue["language"] != "en" for cue in source):
+        try:
+            english_model(settings["modelCache"])
+        except ValueError:
+            # Existing offline multilingual installations may have only M2M.
+            emit("progress", stage="Using direct translation only", percent=None)
+            english.clear()
+    if not detailed and english:
+        entries = []
+        parts = {}
+        for pos, line in sorted(english.items()):
+            prefix, core, suffix = parts[pos] = dialogue_parts(line)
+            if not core:
+                choices[pos].append(((prefix + " " + suffix).strip(), 0., "dialogue"))
+                continue
+            # Dialogue and plain text prompts have different failure modes.
+            # Quoting proper names also discourages replacing a foreign place
+            # with a more frequent local place in the subtitle corpus.
+            previous = ""
+            if pos and 0 <= source[pos].get("start", -1) - source[pos - 1].get("end", 0) <= 4000:
+                previous = english.get(pos - 1, "")
+            contextual = contextual_answer(core, previous)
+            if contextual != core:
+                english[pos] = contextual
+            protected = alternative_english(contextual)
+            if core[0].isalpha():
+                entries.append((pos, "en", "- " + core, "dialogue"))
+            entries.append((pos, "en", core, "plain"))
+            if protected != core:
+                entries.append((pos, "en", "- " + protected, "dialogue"))
+        if entries:
+            for (pos, _, prompt, style), hypotheses in translation_pass("hplt", entries, settings):
+                prefix, _, suffix = parts[pos]
+                for text, score in hypotheses:
+                    line = spoken_sinhala(text, prompt, prompted=style == "dialogue")
+                    if line:
+                        choices[pos].append((" ".join(filter(None, (prefix, line, suffix))), score, style))
+            gc.collect()
+
+    # Keep an offline installation usable if the optional comparison model
+    # has not been downloaded and the network is unavailable.
+    def compare(texts):
+        try:
+            return sentence_vectors(texts, settings, stage="Checking translation meaning")
+        except ValueError:
+            if (Path(settings["modelCache"]) / "e5/onnx/model_quantized.onnx").is_file():
+                raise
+            return None
+
+    return select_translations(source, choices, english, compare)
 
 
-def sentence_vectors(texts, settings):
+def sentence_vectors(texts, settings, stage="Comparing recognized dialogue with SRT"):
     import numpy as np
     import onnxruntime
     from tokenizers import Tokenizer
 
     folder = model_files("e5", settings["modelCache"])
-    emit("progress", stage="Comparing recognized dialogue with SRT", percent=0)
+    emit("progress", stage=stage, percent=0)
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = CPU_THREADS
     options.inter_op_num_threads = 1
@@ -403,7 +452,7 @@ def sentence_vectors(texts, settings):
         if hidden.ndim == 3:
             hidden = (hidden * mask[:, :, None].astype(np.float32)).sum(axis=1) / mask.sum(axis=1, keepdims=True)
         output.append((hidden / np.maximum(1e-8, np.linalg.norm(hidden, axis=1, keepdims=True))).astype(np.float32))
-        emit("progress", stage="Comparing recognized dialogue with SRT", percent=min(100, round((index + 24) * 100 / len(texts))))
+        emit("progress", stage=stage, percent=min(100, round((index + 24) * 100 / len(texts))))
     return np.concatenate(output)
 
 

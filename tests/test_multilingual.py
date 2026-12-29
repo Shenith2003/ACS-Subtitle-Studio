@@ -76,7 +76,7 @@ class TranslationTests(unittest.TestCase):
         live = weakref.WeakSet()
         loads = []
         batches = []
-        outputs = {"Hello": "ආයුබෝවන්", "Gracias": "ස්තුතියි", "Good night": "සුබ රාත්‍රියක්"}
+        outputs = {"Welcome": "ආයුබෝවන්", "Gracias": "ස්තූතියි", "Sleep well": "හොඳට නිදාගන්න"}
 
         class Translator:
             def __init__(self, folder, **options):
@@ -94,16 +94,18 @@ class TranslationTests(unittest.TestCase):
                                      sentencepiece=SimpleNamespace(SentencePieceProcessor=lambda **kw: tokenizer)))
         self.enterContext(patch("engine.english_model", return_value=Path("en")))
         self.enterContext(patch("engine.model_files", return_value=Path("multi")))
+        compare = self.enterContext(patch("engine.sentence_vectors", return_value=None))
         self.enterContext(patch("engine.emit"))
         source = [dict(start=i * 2000, end=i * 2000 + 1000, language=code, detectedLanguage=code,
                        text=text, languageReview=i == 1) for i, (code, text) in enumerate([
-                           ("en", "Hello"), ("es", "Gracias"), ("si", "හරි"), ("en", "Good night")])]
+                           ("en", "Welcome"), ("es", "Gracias"), ("si", "හරි"), ("en", "Sleep well")])]
         cues = engine.to_sinhala(source, {"modelCache": "cache", "translationMode": "compact"})
-        self.assertEqual(loads, [("en", 0), ("multi", 0)])
+        self.assertEqual(loads, [("multi", 0), ("en", 0)])
         self.assertFalse(live)
-        self.assertEqual(batches[1][0], [["__es__", "Gracias", "</s>"]])
-        self.assertEqual(batches[1][1]["target_prefix"], [["__si__"]])
-        self.assertEqual([cue["text"] for cue in cues], ["ආයුබෝවන්", "ස්තුතියි", "හරි", "සුබ රාත්‍රියක්"])
+        self.assertEqual(batches[0][0], [["__es__", "Gracias", "</s>"]] * 2)
+        self.assertEqual(batches[0][1]["target_prefix"], [["__si__"], ["__en__"]])
+        compare.assert_called_once()
+        self.assertEqual([cue["text"] for cue in cues], ["ආයුබෝවන්", "ස්තූතියි", "හරි", "හොඳට නිදාගන්න"])
         self.assertTrue(cues[1]["review"])
         for original, translated in zip(source, cues):
             self.assertEqual(translated["source"], original["text"])

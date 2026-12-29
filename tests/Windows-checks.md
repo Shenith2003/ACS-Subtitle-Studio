@@ -12,7 +12,9 @@ For each stream, 20 local TCP clients closed abruptly after the first part of a 
 
 Two Windows speech synthesis voices spoke ten English lines. The local file `train.reference.json` records their text and timings. The generated transcript matched the spoken words ignoring punctuation and case. The raw UTF-8 file `train.srt` had 17 non-overlapping cues. Each utterance's first cue started within 170 ms of the reference. A spurious closing sentence from the initial run disappeared after filtering improbable segments with collapsed word times.
 
-Compact flagged cues 8 and 13. It lost the kitchen table and mistranslated umbrella. The manual review corrected those lines, pronouns referring to the tickets, and other phrasing while keeping the speech timestamps. Review marks are a heuristic and may miss errors.
+The original Compact run lost the kitchen table, mistranslated umbrella, and referred to the train tickets as people. A repeat with the new spoken Sinhala translation produced all 17 cues without manual edits. It kept the table and the phone, referred back to the tickets in the next reply, and used “කුඩේ” for umbrella.
+
+An additional local 29.35-second clip had six alternating English and Spanish utterances on one audio track. Multi-Language Auto Detect with Small and Compact recognized all six in order. The slower recognition retry recovered “dos billetes” on the Spanish request. The generated SRT preserved two tickets, Madrid, the sister, the family visit to Spain, and the closing thanks and travel wish. Cue starts differed from the reference by at most 85 ms and ends by at most 123 ms. One wording check appeared in the editor. Both exports matched the generated UTF-8 cue text and timing. Review marks are a heuristic and may miss errors.
 
 ## Auto Sync and editing
 

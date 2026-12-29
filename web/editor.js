@@ -212,6 +212,13 @@ async function openVideo(path) {
   }
 }
 
+function reviewNotes(cue) {
+  const notes = cue.review ? [...(cue.reviewReasons || [])] : [];
+  if (cue.review && !notes.length) notes.push("Review translation");
+  if (cue.syncReview) notes.push("Review timing");
+  return notes.join(" · ");
+}
+
 function selectedDraft(previous) {
   const cue = selectedCue();
   $("text-editor").hidden = !cue;
@@ -221,6 +228,8 @@ function selectedDraft(previous) {
   if (previous?.id !== cue.id || previous.text !== cue.text) $("cue-text").value = cue.text;
   $("cue-source").textContent = cue.source || "";
   $("cue-source").hidden = !cue.source;
+  $("cue-review").textContent = reviewNotes(cue);
+  $("cue-review").hidden = !cue.review && !cue.syncReview;
 }
 
 function chooseCue(id) {
@@ -289,7 +298,8 @@ function drawCues() {
     if (cue.review || cue.syncReview) {
       const mark = document.createElement("span");
       mark.className = "review-mark";
-      mark.title = cue.review ? "Review translation" : "Review timing";
+      mark.title = reviewNotes(cue);
+      mark.setAttribute("aria-label", mark.title);
       mark.textContent = "◇";
       text.append(mark);
     }
