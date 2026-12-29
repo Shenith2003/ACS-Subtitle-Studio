@@ -1,0 +1,13 @@
+#!/bin/sh
+# Only publish commits on a branch. Git detaches HEAD during a rebase.
+ref=$(git symbolic-ref -q HEAD) || exit 0
+case "$ref" in
+    refs/heads/*) ;;
+    *) exit 0 ;;
+esac
+
+if ! GIT_TERMINAL_PROMPT=0 git push origin "$ref:$ref"; then
+    echo "ACS Subtitle Studio saved the commit locally. GitHub push failed." >&2
+    echo "Check the error above and retry the push before reporting completion." >&2
+    exit 1
+fi
