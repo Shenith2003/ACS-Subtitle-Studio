@@ -1,0 +1,727 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const video = $("video");
+const nudgeButtons = [...document.querySelectorAll("[data-shift]")];
+const modeButtons = [...document.querySelectorAll("[data-mode]")];
+const cueList = $("cue-list");
+let media = null;
+let cues = [];
+let activeTimeline = [];
+let rows = new Map();
+let shown = [];
+let selected = null;
+let loadedTrack = null;
+let srtName = "";
+let mode = "generate";
+let history = [];
+let firstPoint = null;
+let pendingSeek = 0;
+let waiting = false;
+let job = null;
+let pollTimer;
+let noticeTimer;
+let playerTimer;
+let frame = null;
+let previewTrack = null;
+let preparedVideo = false;
+let dialogBusy = false;
+
+async function api(route, payload) {
+  const options = payload === undefined ? {} : {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-ACS-Studio": "1"},
+    body: JSON.stringify(payload)
+  };
+  const response = await fetch("api/" + route, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "The studio action did not finish.");
+  return data;
+}
+
+function notify(message, error = false) {
+  const notice = $("toast");
+  clearTimeout(noticeTimer);
+  notice.textContent = message;
+  notice.classList.toggle("error", error);
+  notice.hidden = false;
+  noticeTimer = setTimeout(() => notice.hidden = true, error ? 11_000 : 4_500);
+}
+
+function feedback(message) {
+  const label = $("player-feedback");
+  clearTimeout(playerTimer);
+  label.textContent = message;
+  label.hidden = false;
+  playerTimer = setTimeout(() => label.hidden = true, 2300);
+}
+
+function clock(milliseconds, includeMilliseconds = true) {
+  const value = Math.abs(Math.round(milliseconds));
+  const seconds = Math.floor(value / 1000);
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, "0");
+  const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+  const secondPart = String(seconds % 60).padStart(2, "0");
+  const fraction = String(value % 1000).padStart(3, "0");
+  return (milliseconds < 0 ? "−" : "") + hours + ":" + minutes + ":" + secondPart
+    + (includeMilliseconds ? "." + fraction : "");
+}
+
+function plain(text) {
+  return text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>|\{\\[^}]*\}/g, "")
+    .replace(/&amp;|&lt;|&gt;|&quot;|&#39;|&nbsp;/g, token => ({
+      "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " "
+    })[token]);
+}
+
+function duration() {
+  return Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+}
+
+function ready() {
+  return Boolean(media && duration() && !video.error);
+}
+
+function trackIndex() {
+  return $("audio-track").value === "" ? null : Number($("audio-track").value);
+}
+
+function selectedCue() {
+  return cues.find(cue => cue.id === selected);
+}
+
+function updateControls() {
+  const busy = waiting || Boolean(job && job.status === "working");
+  const hasCues = cues.length > 0;
+  const canPlay = ready();
+  const cueSelected = selected !== null;
+  $("open-video").disabled = busy || dialogBusy;
+  $("open-empty").disabled = busy || dialogBusy;
+  $("srt-file").disabled = busy;
+  $("srt-label").classList.toggle("disabled", busy);
+  $("audio-track").disabled = busy || !media || !media.tracks.length;
+  $("language").disabled = busy;
+  $("model").disabled = busy;
+  $("translation-mode").disabled = busy;
+  $("preview").disabled = busy || !media;
+  $("preview-empty").disabled = busy || !media;
+  for (const button of modeButtons) button.disabled = busy;
+  $("match-method").disabled = busy;
+  $("auto-check").disabled = busy;
+  $("autosave").disabled = busy;
+  $("run").disabled = busy || !media || trackIndex() === null || (mode === "sync" && !hasCues);
+  $("save").disabled = busy || !hasCues || dialogBusy;
+  $("download").disabled = busy || !hasCues;
+  for (const id of ["seek", "play", "back", "forward", "fullscreen"]) $(id).disabled = !canPlay;
+  const canShift = hasCues && !busy && ($("scope").value === "all" || cueSelected);
+  for (const button of nudgeButtons) button.disabled = !canShift;
+  $("shift-value").disabled = !canShift;
+  $("shift-apply").disabled = !canShift;
+  $("undo").disabled = busy || !history.length;
+  $("point-one").disabled = busy || !canPlay || !cueSelected;
+  $("point-two").disabled = busy || !canPlay || !cueSelected || !firstPoint;
+  $("jump").disabled = !canPlay || !cueSelected;
+  $("apply-text").disabled = busy || !cueSelected;
+  $("cue-text").disabled = busy || !cueSelected;
+  $("run-hint").textContent = !media ? "Open a video to begin."
+    : trackIndex() === null ? "Choose a video containing a dialogue track."
+    : mode === "sync" && !hasCues ? "Open the Sinhala SRT to check its timing."
+    : loadedTrack !== trackIndex() ? "Prepare a compatible preview to hear the selected audio track in the player."
+    : mode === "generate" && $("translation-mode").value === "detailed" ? "The detailed model downloads about 3 GB on first use and can use about 5 GB of RAM."
+    : "The first AI run downloads the models used by this workflow.";
+}
+
+function setMode(nextMode) {
+  mode = nextMode;
+  for (const button of modeButtons) {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  $("generate-options").hidden = mode !== "generate";
+  $("sync-options").hidden = mode !== "sync";
+  $("run").textContent = mode === "generate" ? "Generate Sinhala SRT" : "Check and sync SRT";
+  $("job-result").hidden = true;
+  updateControls();
+}
+
+function setPlaybackSource(url, position = 0) {
+  video.pause();
+  pendingSeek = position;
+  $("video-empty").hidden = true;
+  $("video-error").hidden = true;
+  video.src = url;
+  video.load();
+  drawPlayer();
+}
+
+function setVideo(info) {
+  media = info;
+  loadedTrack = info.defaultTrack;
+  preparedVideo = false;
+  $("video-name").textContent = info.name;
+  $("video-name").title = info.name;
+  const selector = $("audio-track");
+  selector.replaceChildren();
+  for (const [position, track] of info.tracks.entries()) {
+    const label = [track.language.toUpperCase(), track.title, track.codec.toUpperCase()].filter(Boolean).join(" · ");
+    selector.add(new Option("Track " + (position + 1) + (label ? " · " + label : ""), track.index));
+  }
+  if (!info.tracks.length) selector.add(new Option("No audio track", ""));
+  selector.value = info.defaultTrack === null ? "" : String(info.defaultTrack);
+  $("job-result").hidden = true;
+  firstPoint = null;
+  drawPoints();
+  setPlaybackSource(info.url);
+  updateControls();
+}
+
+async function openVideo(path) {
+  if (dialogBusy || waiting || job?.status === "working") return;
+  dialogBusy = true;
+  updateControls();
+  try {
+    const response = await api("open-video", path ? {path} : {});
+    if (!response.cancelled) setVideo(response);
+    maybeAutoSync();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    dialogBusy = false;
+    updateControls();
+  }
+}
+
+function selectedDraft(previous) {
+  const cue = selectedCue();
+  $("text-editor").hidden = !cue;
+  if (!cue) return;
+  $("cue-edit-label").textContent = "Edit cue " + (cues.indexOf(cue) + 1);
+  // A timing change can reorder rows without changing the text being edited.
+  if (previous?.id !== cue.id || previous.text !== cue.text) $("cue-text").value = cue.text;
+  $("cue-source").textContent = cue.source || "";
+  $("cue-source").hidden = !cue.source;
+}
+
+function chooseCue(id) {
+  if (id === selected) return;
+  const old = rows.get(selected);
+  if (old) old.setAttribute("aria-selected", "false");
+  selected = id;
+  const row = rows.get(id);
+  if (row) row.setAttribute("aria-selected", "true");
+  selectedDraft();
+  updateControls();
+}
+
+function buildTimeline() {
+  let furthest = -Infinity;
+  activeTimeline = cues.map(cue => {
+    furthest = Math.max(furthest, cue.end);
+    return {cue, furthest, text: plain(cue.text)};
+  });
+}
+
+function drawCues() {
+  rows = new Map();
+  const query = $("search").value.trim().toLocaleLowerCase();
+  const fragment = document.createDocumentFragment();
+  for (const [index, cue] of cues.entries()) {
+    const dialogue = plain(cue.text);
+    if (query && !(dialogue + " " + (cue.source || "") + " " + (index + 1) + " " + clock(cue.start)).toLocaleLowerCase().includes(query)) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cue-row";
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(cue.id === selected));
+    const number = document.createElement("span");
+    number.className = "cue-number";
+    number.textContent = index + 1;
+    const time = document.createElement("span");
+    time.className = "cue-time";
+    time.textContent = clock(cue.start);
+    const text = document.createElement("span");
+    text.className = "cue-text-value";
+    if (cue.review || cue.syncReview) {
+      const mark = document.createElement("span");
+      mark.className = "review-mark";
+      mark.title = cue.review ? "Review translation" : "Review timing";
+      mark.textContent = "◇";
+      text.append(mark);
+    }
+    text.append(document.createTextNode(dialogue));
+    button.append(number, time, text);
+    button.addEventListener("click", () => chooseCue(cue.id));
+    button.addEventListener("dblclick", () => seekTo(cue.start / 1000));
+    rows.set(cue.id, button);
+    fragment.append(button);
+  }
+  if (!rows.size) {
+    const empty = document.createElement("p");
+    empty.className = "empty-text";
+    empty.textContent = cues.length ? "No cues match this search." : "Open an SRT or generate Sinhala subtitles from a video.";
+    fragment.append(empty);
+  }
+  cueList.replaceChildren(fragment);
+  shown = [];
+  $("cue-count").textContent = cues.length.toLocaleString();
+  $("subtitle-name").textContent = srtName || "No SRT open";
+  $("subtitle-name").title = srtName;
+  drawPlayer();
+}
+
+function replaceCues(source, name) {
+  cues = source.map((cue, id) => ({...cue, id})).sort((a, b) => a.start - b.start);
+  if (name !== undefined) srtName = name;
+  selected = null;
+  history = [];
+  firstPoint = null;
+  $("search").value = "";
+  buildTimeline();
+  drawCues();
+  selectedDraft();
+  drawPoints();
+  updateControls();
+}
+
+function applyCues(next, preservePoint = false) {
+  const previous = selectedCue();
+  history.push({cues, firstPoint, selected});
+  if (history.length > 22) history.shift();
+  cues = [...next].sort((a, b) => a.start - b.start);
+  if (!preservePoint) firstPoint = null;
+  refreshTimeline(previous);
+}
+
+function refreshTimeline(previous) {
+  // Edits and Undo invalidate the last sync offset or translation review count.
+  $("job-result").hidden = true;
+  buildTimeline();
+  drawCues();
+  selectedDraft(previous);
+  drawPoints();
+  updateControls();
+}
+
+function undo() {
+  const prior = history.pop();
+  if (!prior) return;
+  const previous = selectedCue();
+  ({cues, firstPoint, selected} = prior);
+  refreshTimeline(previous);
+  feedback("Timing or text change undone");
+}
+
+function pairsAt(time) {
+  let left = 0;
+  let right = activeTimeline.length;
+  while (left < right) {
+    const middle = (left + right) >> 1;
+    if (activeTimeline[middle].cue.start <= time) left = middle + 1;
+    else right = middle;
+  }
+  const current = [];
+  for (let index = left - 1; index >= 0 && activeTimeline[index].furthest > time; index--) {
+    const pair = activeTimeline[index];
+    if (pair.cue.end > time) current.push(pair);
+  }
+  return current.reverse();
+}
+
+function drawPlayer() {
+  const current = video.currentTime || 0;
+  const all = duration();
+  if (!$("seek").matches(":active")) $("seek").value = current;
+  const label = $("time");
+  const full = clock(current * 1000);
+  const end = clock(all * 1000, false);
+  if (label.dataset.time !== full || label.dataset.end !== end) {
+    const remaining = document.createElement("span");
+    remaining.textContent = " / " + end;
+    label.replaceChildren(document.createTextNode(full), remaining);
+    label.dataset.time = full;
+    label.dataset.end = end;
+  }
+  const active = ready() ? pairsAt(current * 1000) : [];
+  const ids = active.map(pair => pair.cue.id);
+  if (String(shown) !== String(ids)) {
+    for (const id of shown) rows.get(id)?.classList.remove("active");
+    for (const id of ids) rows.get(id)?.classList.add("active");
+    const row = rows.get(ids.at(-1));
+    if (row && $("follow").checked) {
+      if (row.offsetTop < cueList.scrollTop) cueList.scrollTop = row.offsetTop;
+      else if (row.offsetTop + row.offsetHeight > cueList.scrollTop + cueList.clientHeight) {
+        cueList.scrollTop = row.offsetTop + row.offsetHeight - cueList.clientHeight;
+      }
+    }
+    shown = ids;
+  }
+  const caption = $("subtitle");
+  const text = active.map(pair => pair.text).join("\n");
+  if (caption.textContent !== text) caption.textContent = text;
+  caption.hidden = !text;
+}
+
+function animate() {
+  drawPlayer();
+  frame = video.paused || video.ended ? null : requestAnimationFrame(animate);
+}
+
+function seekTo(seconds) {
+  if (ready()) video.currentTime = Math.max(0, Math.min(duration(), seconds));
+  drawPlayer();
+}
+
+function playback() {
+  if (!ready()) return;
+  if (video.paused) video.play().catch(error => notify(error.message, true));
+  else video.pause();
+}
+
+function shiftBy(milliseconds) {
+  if (!Number.isSafeInteger(milliseconds) || milliseconds === 0 || $("shift-apply").disabled) return;
+  const scope = $("scope").value;
+  const chosen = selectedCue();
+  applyCues(cues.map(cue => {
+    const move = scope === "all" || (scope === "one" ? cue.id === chosen?.id : cue.start >= chosen?.start);
+    return move ? {...cue, start: cue.start + milliseconds, end: cue.end + milliseconds} : cue;
+  }));
+  const direction = milliseconds < 0 ? "earlier" : "later";
+  feedback((Math.abs(milliseconds) / 1000).toFixed(3) + "s " + direction);
+}
+
+function drawPoints(another = null) {
+  const details = $("anchor-points");
+  details.hidden = !firstPoint;
+  if (!firstPoint) return;
+  details.textContent = "1  " + clock(firstPoint.source) + " → " + clock(firstPoint.target)
+    + (another ? "\n2  " + clock(another.source) + " → " + clock(another.target) : "");
+}
+
+function setFirstPoint() {
+  const cue = selectedCue();
+  if (!cue || !ready()) return;
+  const target = Math.round(video.currentTime * 1000);
+  const offset = target - cue.start;
+  const reference = {source: cue.start, target, raw: cues};
+  applyCues(cues.map(item => ({...item, start: item.start + offset, end: item.end + offset})), true);
+  firstPoint = reference;
+  drawPoints();
+  updateControls();
+  feedback("Point 1 matched to the playhead");
+}
+
+function setSecondPoint() {
+  if (!firstPoint || !ready()) return;
+  const cue = firstPoint.raw.find(item => item.id === selected);
+  if (!cue) return;
+  const target = Math.round(video.currentTime * 1000);
+  if (cue.start <= firstPoint.source || target <= firstPoint.target) {
+    notify("Choose a later cue and the corresponding later point in the video.", true);
+    return;
+  }
+  const scale = (target - firstPoint.target) / (cue.start - firstPoint.source);
+  const transform = value => Math.round(firstPoint.target + (value - firstPoint.source) * scale);
+  applyCues(firstPoint.raw.map(item => {
+    const start = transform(item.start);
+    return {...item, start, end: Math.max(start + 1, transform(item.end))};
+  }), true);
+  drawPoints({source: cue.start, target});
+  feedback("Both dialogue points matched");
+}
+
+function jobResult(message, error = false) {
+  const result = $("job-result");
+  result.textContent = message;
+  result.classList.toggle("error", error);
+  result.hidden = false;
+}
+
+function setJob(record) {
+  job = record;
+  const working = job?.status === "working";
+  $("progress-panel").hidden = !working;
+  if (working) {
+    $("job-stage").textContent = job.stage;
+    $("job-percent").textContent = job.percent === null ? "" : job.percent + "%";
+    const progress = $("job-progress");
+    if (job.percent === null) progress.removeAttribute("value");
+    else progress.value = job.percent;
+  }
+  updateControls();
+}
+
+async function startAction(action) {
+  if (!media || waiting || job?.status === "working") return;
+  if (action !== "preview" && trackIndex() === null) return;
+  waiting = true;
+  $("job-result").hidden = true;
+  updateControls();
+  try {
+    const track = trackIndex();
+    const actionData = {action, videoId: media.id, track, model: $("model").value, language: $("language").value};
+    if (action === "preview") {
+      previewTrack = track;
+      actionData.forceEncode = preparedVideo && Boolean(video.error);
+    } else if (action === "generate") {
+      actionData.autosave = $("autosave").checked;
+      actionData.translationMode = $("translation-mode").value;
+    } else {
+      actionData.cues = cues;
+      actionData.precise = $("match-method").value === "precise";
+      actionData.speedOnly = $("match-method").value === "audio";
+    }
+    setJob(await api("start", actionData));
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(checkJob, 450);
+  } catch (error) {
+    jobResult(error.message, true);
+  } finally {
+    waiting = false;
+    updateControls();
+  }
+}
+
+async function completeJob(current) {
+  const result = await api("result");
+  if (current.action === "preview") {
+    const position = video.currentTime || 0;
+    loadedTrack = previewTrack ?? trackIndex();
+    preparedVideo = true;
+    setPlaybackSource(result.preview, position);
+    jobResult("Compatible preview ready.");
+  } else if (current.action === "generate") {
+    const name = result.saved ? result.saved.split(/[\\/]/).at(-1) : fallbackName(false);
+    replaceCues(result.cues, name);
+    const languages = result.languages.map(language => language.toUpperCase()).join(", ");
+    let message = result.cues.length.toLocaleString() + " Sinhala cues ready. Detected audio language " + languages + ".";
+    if (result.review) message += " Review " + result.review + " marked cues.";
+    if (result.saved) message += " Saved to " + result.saved;
+    if (result.saveError) message += " " + result.saveError;
+    jobResult(message, Boolean(result.saveError));
+  } else {
+    if (result.sync.applied || result.sync.review) {
+      if (cues.length === result.cues.length) {
+        applyCues(result.cues.map((cue, index) => ({...cue, id: cues[index].id})));
+      } else {
+        replaceCues(result.cues, srtName || fallbackName(true));
+      }
+    } else if (!cues.length && result.cues.length) {
+      replaceCues(result.cues, fallbackName(true));
+    }
+    const summary = result.sync;
+    if (summary.confidence === "Review") {
+      jobResult("The timing evidence needs review. Select a line and use Set point 1 to match it to the dialogue.", true);
+    } else {
+      const shift = (summary.offset >= 0 ? "+" : "−") + Math.abs(summary.offset / 1000).toFixed(3) + "s";
+      const drift = summary.scale !== 1 ? " · drift " + ((summary.scale - 1) * 100).toFixed(3) + "%" : "";
+      const exact = summary.exact ? " · " + summary.exact + " cues matched individually" : "";
+      const review = summary.review ? " Review " + summary.review + " marked cues." : "";
+      jobResult((summary.applied ? "Applied " + shift + drift : "Already in sync") + " · " + summary.confidence + " confidence · " + summary.anchors + " dialogue anchors" + exact + "." + review);
+    }
+  }
+}
+
+async function checkJob() {
+  try {
+    const current = await api("job");
+    if (current?.status === "done") waiting = true;
+    setJob(current);
+    if (current?.status === "working") pollTimer = setTimeout(checkJob, 650);
+    else if (current?.status === "done") await completeJob(current);
+    else if (current?.status === "error") jobResult(current.error, true);
+    else if (current?.status === "cancelled") jobResult("Job cancelled.");
+  } catch (error) {
+    jobResult(error.message, true);
+    setJob(null);
+  } finally {
+    waiting = false;
+    updateControls();
+  }
+}
+
+function fallbackName(synced) {
+  const name = srtName || media?.name || "Sinhala";
+  const base = name.replace(/\.[^.]+$/, "");
+  return base + (synced && !base.endsWith(".synced") ? ".synced.srt" : ".srt");
+}
+
+async function saveSrt() {
+  if ($("save").disabled) return;
+  dialogBusy = true;
+  updateControls();
+  try {
+    const response = await api("save", {name: fallbackName(mode === "sync"), cues});
+    if (response.saved) notify("Saved " + response.saved);
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    dialogBusy = false;
+    updateControls();
+  }
+}
+
+function downloadSrt() {
+  const included = cues.filter(cue => cue.end > Math.max(0, cue.start) && cue.text.trim());
+  if (!included.length) return notify("There are no cues on the timeline to save.", true);
+  const content = included.map((cue, index) => {
+    const range = clock(Math.max(0, cue.start)).replace(".", ",") + " --> " + clock(cue.end).replace(".", ",");
+    const text = cue.text.replace(/\r\n|\r/g, "\n").split("\n").filter(line => line.trim()).join("\n");
+    return (index + 1) + "\n" + range + (cue.suffix || "") + "\n" + text;
+  }).join("\n\n") + "\n";
+  const url = URL.createObjectURL(new Blob([content.replace(/\n/g, "\r\n")], {type: "application/x-subrip;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fallbackName(mode === "sync");
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function maybeAutoSync() {
+  if (mode === "sync" && $("auto-check").checked && media && cues.length && !waiting && job?.status !== "working") {
+    startAction("sync");
+  }
+}
+
+$("open-video").addEventListener("click", () => openVideo());
+$("open-empty").addEventListener("click", () => openVideo());
+$("path-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const path = $("video-path").value.trim();
+  if (path) openVideo(path);
+});
+$("srt-file").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    if (file.size > 8_000_000) throw new Error("Choose an SRT file smaller than 8 MB.");
+    let text;
+    try {
+      text = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+    } catch {
+      throw new Error("Save the subtitle as UTF-8 and reopen it.");
+    }
+    const result = await api("parse", {text});
+    replaceCues(result.cues, file.name);
+    setMode("sync");
+    if (result.skippedEmpty) {
+      const count = result.skippedEmpty;
+      notify(`Skipped ${count} empty subtitle ${count === 1 ? "block" : "blocks"}.`);
+    }
+    maybeAutoSync();
+  } catch (error) {
+    notify(error.message, true);
+  }
+});
+$("save").addEventListener("click", saveSrt);
+$("download").addEventListener("click", downloadSrt);
+$("search").addEventListener("input", drawCues);
+$("jump").addEventListener("click", () => seekTo(selectedCue()?.start / 1000));
+$("apply-text").addEventListener("click", () => {
+  const text = $("cue-text").value.trim();
+  if (!text) return notify("Enter dialogue text for this cue.", true);
+  applyCues(cues.map(cue => cue.id === selected ? {...cue, text, review: false} : cue));
+  notify("Cue text updated.");
+});
+$("scope").addEventListener("change", updateControls);
+$("undo").addEventListener("click", undo);
+$("point-one").addEventListener("click", setFirstPoint);
+$("point-two").addEventListener("click", setSecondPoint);
+$("shift-form").addEventListener("submit", event => {
+  event.preventDefault();
+  shiftBy(Math.round($("shift-value").valueAsNumber * 1000));
+  $("shift-value").value = "";
+});
+for (const button of nudgeButtons) button.addEventListener("click", () => shiftBy(Number(button.dataset.shift)));
+for (const button of modeButtons) button.addEventListener("click", () => setMode(button.dataset.mode));
+$("audio-track").addEventListener("change", updateControls);
+$("translation-mode").addEventListener("change", updateControls);
+$("auto-check").addEventListener("change", maybeAutoSync);
+$("match-method").addEventListener("change", () => {
+  $("match-detail").textContent = {
+    samples: "Checks speech across the video and compares dialogue at several points.",
+    precise: "Recognizes dialogue across the whole video and adjusts confident cue matches individually.",
+    audio: "Checks speech intervals across the video for an overall delay or drift."
+  }[$("match-method").value];
+});
+$("run").addEventListener("click", () => startAction(mode));
+$("preview").addEventListener("click", () => startAction("preview"));
+$("preview-empty").addEventListener("click", () => startAction("preview"));
+$("cancel").addEventListener("click", async () => {
+  try { await api("cancel", {}); }
+  catch (error) { notify(error.message, true); }
+});
+$("play").addEventListener("click", playback);
+$("back").addEventListener("click", () => seekTo(video.currentTime - 5));
+$("forward").addEventListener("click", () => seekTo(video.currentTime + 5));
+$("seek").addEventListener("input", () => seekTo(Number($("seek").value)));
+$("volume").addEventListener("input", () => video.volume = Number($("volume").value));
+$("fullscreen").addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $("player").requestFullscreen();
+  } catch (error) {
+    notify(error.message, true);
+  }
+});
+video.addEventListener("loadedmetadata", () => {
+  $("seek").max = duration();
+  if (pendingSeek > 0) seekTo(pendingSeek);
+  pendingSeek = 0;
+  drawPlayer();
+  updateControls();
+});
+for (const name of ["seeked", "timeupdate", "durationchange"]) video.addEventListener(name, drawPlayer);
+video.addEventListener("play", () => {
+  $("play").textContent = "Ⅱ";
+  $("play").setAttribute("aria-label", "Pause");
+  if (frame === null) frame = requestAnimationFrame(animate);
+});
+for (const name of ["pause", "ended"]) video.addEventListener(name, () => {
+  $("play").textContent = "▶";
+  $("play").setAttribute("aria-label", "Play");
+});
+video.addEventListener("error", () => {
+  $("video-error").hidden = !media;
+  drawPlayer();
+  updateControls();
+});
+document.addEventListener("keydown", event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
+  if (event.code === "Space" && !event.target.closest("button, summary")) playback();
+  else if (event.code === "ArrowLeft") seekTo(video.currentTime - 5);
+  else if (event.code === "ArrowRight") seekTo(video.currentTime + 5);
+  else if (event.code === "BracketLeft") shiftBy(event.shiftKey ? -1000 : -100);
+  else if (event.code === "BracketRight") shiftBy(event.shiftKey ? 1000 : 100);
+  else return;
+  event.preventDefault();
+});
+$("exit").addEventListener("click", async () => {
+  try {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    await api("exit", {});
+    clearTimeout(pollTimer);
+    document.body.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "empty-text";
+    message.textContent = "ACS Subtitle Studio closed.";
+    document.body.append(message);
+  } catch (error) {
+    notify(error.message, true);
+  }
+});
+
+api("session").then(state => {
+  if (state.video) setVideo(state.video);
+  if (state.job) {
+    if (state.job.action === "sync") setMode("sync");
+    setJob(state.job);
+    if (state.job.status === "working" || state.job.status === "done") checkJob();
+  }
+}).catch(error => notify(error.message, true));
+updateControls();

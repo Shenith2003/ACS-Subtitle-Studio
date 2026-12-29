@@ -1,0 +1,50 @@
+# ACS Subtitle Studio
+
+Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක් හදන්න, දැනට තියෙන SRT එකක් Auto Sync කරන්න සහ play කරන ගමන් timing හා text හදන්න පුළුවන් local app එකක්.
+
+## Windows එකේ open කරන්න
+
+1. ZIP එක සම්පූර්ණයෙන් extract කරලා **Start-ACS-Studio.cmd** double-click කරන්න. Browser එකෙන් Studio එක open වෙයි. Studio එක දුවන අතරේ console window එකත් open තියාගන්න.
+2. **Open video** ඔබලා MP4, MKV හෝ වෙනත් video එකක් තෝරන්න. PC එකේ තියෙනවා නම් picker එක F:\Download IDM folder එකෙන් පටන් ගන්නවා.
+3. **Audio track** එකෙන් අවශ්‍ය dubbed හෝ original track එක තෝරන්න. Browser එකට video එක play කරන්න හෝ තෝරපු audio track එක අහන්න **Compatible preview** ඔබන්න. ඒකට FFmpeg එක temporary MP4 preview එකක් හදනවා.
+
+Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffprobe අවශ්‍යයි. දැනට තියෙන FFmpeg installation එක PATH එකෙන් භාවිතා කරනවා. FFmpeg folder එක PATH එකේ නැත්නම් ffmpeg.exe සහ ffprobe.exe launcher එක ළඟ තියන්න. Python install කරන්න ඕන නම් Windows installer එකෙන් pip සහ Tcl/Tk තෝරන්න. [Python Windows downloads](https://www.python.org/downloads/windows/)
+
+පළමු AI run එකේ packages සහ අදාළ models download වෙනවා. **Small** speech model එක 484 MB පමණ. English සිට Sinhala වලට 311 MB පමණ model එකක් යොදාගන්නවා. වෙනත් භාෂා සහ dialogue matching සඳහා අදාළ වෙනම models අවශ්‍ය වෙලාවට download වෙනවා. Model එකක් බාගත් පසු ඒ workflow එක offline දුවන්න පුළුවන්. Video, audio සහ subtitle file processing PC එකේම සිදු වෙනවා. 8 GB RAM PC එකකට මුලින් **Small · balanced** භාවිතා කරන්න. වේගය අවශ්‍ය නම් **Base · faster** තෝරන්න. දිග movie එකක් process වෙන්න ගතවන කාලය CPU එකට අනුව වෙනස් වෙනවා.
+
+## Video එකෙන් Sinhala SRT එකක් හදන්න
+
+1. **Generate Sinhala** tab එකේ **Source language** එක **Auto detect** තියාගන්න, නැත්නම් වීඩියෝවේ භාෂාව තෝරන්න.
+2. **Sinhala translation** එකට **Compact** හෝ **Detailed** තෝරන්න. 8 GB RAM PC එකකට **Compact** එකෙන් පටන් ගන්න. **Detailed** model එකේ පළමු download එක 3 GB පමණයි. Sample test එකේ ඒ mode එකට 5 GB පමණ RAM අවශ්‍ය වුණා. **Generate Sinhala SRT** ඔබද්දී app එක කතා කරන වචනවල timestamps එකෙන් cues හදලා Sinhala dialogue එක පරිවර්තනය කරනවා.
+3. **Save generated SRT beside the video** තෝරා තිබුණොත් result එක video folder එකටම UTF‑8 SRT එකක් ලෙස save වෙනවා. මුලින් video එකේ basename එක යොදාගන්නවා. ඒ නම දැනට භාවිතයේ නම් .si.srt suffix එක යොදාගන්නවා.
+4. List එකේ cue එක click කරලා text වෙනස් කර **Apply text** ඔබන්න. **Save SRT** එකෙන් reviewed version එක save කරන්න.
+
+පැහැදිලි dialogue වලින් හොඳම ප්‍රතිඵල ලැබෙනවා. එකවර කතා කරන හඬවල්, background music සහ එකම audio track එක ඇතුළේ භාෂා මාරුවීම් නිසා timing සහ වචන නැවත බලන්න වෙන්න පුළුවන්. App එක Sinhala text ගැන සැක තියෙන cues වලට ◇ සලකුණක් දානවා. Publish කිරීමට පෙර පරිවර්තනය හා නම් කියවලා බලන්න.
+
+## දැනට තියෙන SRT එකක් Auto Sync කරන්න
+
+1. වීඩියෝව සහ **Open SRT** හරහා Sinhala SRT එක විවෘත කරන්න.
+2. **Check and sync SRT** ඔබන්න. file දෙකම open කළ ගමන් check කරන්න **Check automatically when files are opened** තෝරන්න.
+
+| Method | කරන්නේ මොකක්ද |
+| --- | --- |
+| **Dialogue anchors** | මුළු audio track එකේ කතා කරන තැන් පරීක්ෂා කර, වීඩියෝවේ තැන් කිහිපයක හඳුනාගත් දෙබස් SRT එකට match කරනවා. මුළු SRT එකේ delay සහ drift හදන්න මේකෙන් පටන් ගන්න. |
+| **Match every cue** | වීඩියෝව පුරා speech recognition කරලා විශ්වාසයෙන් match වෙන cues වල start සහ end තනි තනිව හදනවා. |
+| **Speech timing only** | කතා කරන තැන්වලට අනුව overall delay සහ සාමාන්‍ය frame-rate drift check කරනවා. |
+
+**Review** පෙන්නුවොත් preview එකේ timing අහලා match කරන්න. වෙනස් scene cuts තියෙන තැනකට **Selected cue onward** තෝරා shift කරන්න.
+
+## වීඩියෝව play කරන ගමන් හදන්න
+
+- **[** සහ **]** යතුරු වලින් subtitle එක 0.1s කලින් හෝ පස්සට ගෙනියන්න. **Shift** එක්ක ඒ යතුරු ඔබලා 1s බැගින් වෙනස් කරන්න.
+- දෙබස පටන් ගන්න තැන pause කරලා, cue එක තෝරලා **Set point 1** ඔබන්න. දෙවැනි දෙබසකදී **Set point 2** යොදාගෙන drift එක හදාගන්න.
+- **Save SRT** එක්ක output එකට වෙනම නමක් ලැබෙනවා. Windows Save dialog එක වෙනුවට **Download SRT from browser** එකත් භාවිතා කරන්න පුළුවන්.
+- වැඩේ ඉවර වුණාම **Exit** ඔබන්න. වැඩ අතරමග නවත්තන්න **Cancel job** යොදාගන්න.
+
+## Local models
+
+- Speech recognition uses SYSTRAN Faster Whisper with a multilingual Whisper model and Silero speech detection. [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
+- English-to-Sinhala translation uses HPLT's HPLT+OPUS Marian model (CC BY 4.0), converted to CTranslate2 INT8 on first use. [HPLT English-to-Sinhala checkpoint](https://huggingface.co/HPLT/translate-en-si-v2.0-hplt_opus)
+- Multilingual translation uses Meta M2M100 418M with an INT8 conversion for CTranslate2. [M2M100](https://huggingface.co/facebook/m2m100_418M) · [INT8 checkpoint](https://huggingface.co/mydubber-org/m2m100-418M-ct2-int8)
+- Detailed translation uses Google's MADLAD-400 3B MT with a CTranslate2 INT8 conversion (Apache 2.0). [MADLAD-400](https://huggingface.co/google/madlad400-3b-mt) · [INT8 checkpoint](https://huggingface.co/Zoowr/madlad400-3b-mt-ct2-int8)
+- Dialogue comparison uses multilingual E5 Small through ONNX Runtime. [E5 Small](https://huggingface.co/intfloat/multilingual-e5-small) · [ONNX checkpoint](https://huggingface.co/Xenova/multilingual-e5-small)

@@ -1,0 +1,43 @@
+# ACS Subtitle Studio on Windows 11
+
+Tested on Windows 11 Pro x64 with Python 3.12.10, FFmpeg and ffprobe 9.1, and Chrome. The launcher created the local virtual environment. Tests used Whisper Small, Auto detect, and Compact translation.
+
+## Playback and disconnects
+
+Chrome decoded H.264 video and AAC audio from the 49.7-second clip and the FFmpeg compatible preview. Each player reached all nine requested positions, including backward jumps, then resumed playback with advancing video frames and decoded audio.
+
+For each stream, 20 local TCP clients closed abruptly after the first part of a range response. The next suffix request returned HTTP 206 with 512 bytes, the session stayed responsive, and the server error log remained empty. A separate test injected a Windows connection abort during a video write and checked that only one response was started. The browser did not independently produce a visible WinError 10053.
+
+## Generate Sinhala
+
+Two Windows speech synthesis voices spoke ten English lines. The local file `train.reference.json` records their text and timings. The generated transcript matched the spoken words ignoring punctuation and case. The raw UTF-8 file `train.srt` had 17 non-overlapping cues. Each utterance's first cue started within 170 ms of the reference. A spurious closing sentence from the initial run disappeared after filtering improbable segments with collapsed word times.
+
+Compact flagged cues 8 and 13. It lost the kitchen table and mistranslated umbrella. The manual review corrected those lines, pronouns referring to the tickets, and other phrasing while keeping the speech timestamps. Review marks are a heuristic and may miss errors.
+
+## Auto Sync and editing
+
+The input Sinhala SRT `train.delayed.srt` was delayed by 1,500 ms. All methods preserved the ten original Sinhala lines.
+
+| Method | Windows result |
+| --- | --- |
+| Dialogue anchors | Matched all ten anchors. Shifted by −1,566 ms with no drift. All times were 66 ms early. Repeating the check produced the same SRT. |
+| Speech timing only | Shifted by −1,520 ms. All times were 20 ms early. |
+| Match every cue | Matched all ten cues individually. Largest absolute start and end differences were 170 ms and 115 ms. |
+
+While playing, changing just one cue by 100 ms kept the typed draft. Applying the text updated the overlay. The downloaded UTF-8 file contained the edited text and timing, and Undo restored both. The native Windows Save dialog was outside this check.
+
+## Repeat the checks
+
+Video, subtitle files and generated test results stay on the local machine. On a fresh checkout, run the [clip generator](media/make_clip.py) from the project root with FFmpeg and the Microsoft David and Zira Desktop voices installed.
+
+```powershell
+rtk proxy py -3.12 tests\media\make_clip.py
+```
+
+Launch `Start-ACS-Studio.cmd`, open `tests\media\train.mp4`, and run Generate Sinhala SRT. Open `train.delayed.srt` fresh before each sync method. Compare the result with `train.reference.json`. The fixture has clean synthetic English speech. Accuracy with overlapping voices, music, other languages and long films remains unmeasured.
+
+The automated regression tests need the app dependencies but no model downloads. They also cover empty subtitle blocks, malformed timestamps and Sinhala SRT round trips. From the workspace root run
+
+```powershell
+rtk proxy .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+```

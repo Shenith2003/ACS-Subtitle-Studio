@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ACS Subtitle Studio</title>
+  <link rel="icon" href="studio.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css">
+  <script src="editor.js" defer></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <h1>ACS Subtitle Studio</h1>
+      <span class="local"><span></span> Local</span>
+    </div>
+    <div class="header-actions">
+      <button id="open-video">Open video</button>
+      <label class="button" id="srt-label" for="srt-file">Open SRT</label>
+      <input id="srt-file" class="visually-hidden" type="file" accept=".srt,application/x-subrip">
+      <button id="save" class="primary" disabled>Save SRT</button>
+      <button id="exit" class="exit" title="Stop the local studio">Exit</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="main-column">
+      <section class="player card" id="player" aria-label="Video preview">
+        <div class="player-heading">
+          <div class="media-name">
+            <span class="file-dot" aria-hidden="true"></span>
+            <span id="video-name">Video preview</span>
+          </div>
+          <button id="preview" class="subtle" disabled>Compatible preview</button>
+        </div>
+
+        <div class="screen" id="screen">
+          <video id="video" playsinline preload="metadata" aria-label="Local video"></video>
+          <div id="video-empty" class="video-empty">
+            <span class="play-emblem" aria-hidden="true">▶</span>
+            <p>Open a movie or episode</p>
+            <button id="open-empty">Choose video</button>
+          </div>
+          <div id="video-error" class="video-empty" hidden>
+            <p>Prepare a compatible preview</p>
+            <button id="preview-empty">Prepare video</button>
+          </div>
+          <div id="subtitle" class="subtitle" aria-live="off" lang="si" hidden></div>
+          <output id="player-feedback" class="player-feedback" hidden></output>
+        </div>
+
+        <div class="transport">
+          <input id="seek" class="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Seek in video" disabled>
+          <div class="transport-row">
+            <div class="transport-buttons">
+              <button id="play" class="play" title="Play or pause (Space)" aria-label="Play" disabled>▶</button>
+              <button id="back" aria-label="Back five seconds" title="Back 5 seconds (Left arrow)" disabled>−5s</button>
+              <button id="forward" aria-label="Forward five seconds" title="Forward 5 seconds (Right arrow)" disabled>+5s</button>
+            </div>
+            <output id="time" class="time">00:00:00.000 <span>/ 00:00:00</span></output>
+            <div class="transport-buttons secondary">
+              <label class="volume-label" for="volume">Volume</label>
+              <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+              <button id="fullscreen" title="Fullscreen preview" aria-label="Fullscreen" disabled>⛶</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="cues card" aria-labelledby="cue-heading">
+        <div class="cues-heading">
+          <div>
+            <h2 id="cue-heading">Subtitle cues <span id="cue-count" class="count">0</span></h2>
+            <div id="subtitle-name" class="muted filename">No SRT open</div>
+          </div>
+          <div class="cue-options">
+            <label class="checkbox"><input id="follow" type="checkbox" checked> Follow playback</label>
+            <input type="search" id="search" placeholder="Find a cue" aria-label="Find a subtitle cue">
+          </div>
+        </div>
+        <div class="cue-table-head"><span>#</span><span>Start</span><span>Dialogue</span></div>
+        <div id="cue-list" class="cue-list" role="listbox" aria-label="Subtitle cues">
+          <p id="cue-empty" class="empty-text">Open an SRT or generate Sinhala subtitles from a video.</p>
+        </div>
+        <div id="text-editor" class="cue-editor" hidden>
+          <div class="cue-editor-heading">
+            <label for="cue-text" id="cue-edit-label">Edit selected cue</label>
+            <div><button id="jump">Jump to cue</button><button id="apply-text">Apply text</button></div>
+          </div>
+          <textarea id="cue-text" lang="si" spellcheck="false" rows="2"></textarea>
+          <p id="cue-source" class="muted" hidden></p>
+        </div>
+      </section>
+
+      <details class="path-controls">
+        <summary>Paste video path</summary>
+        <form id="path-form">
+          <input id="video-path" type="text" placeholder="F:\Download IDM\movie.mkv" aria-label="Full video path">
+          <button>Open path</button>
+        </form>
+      </details>
+    </div>
+
+    <aside class="side-column" aria-label="Processing and timing">
+      <section class="card workflow" aria-labelledby="workflow-heading">
+        <div class="section-heading">
+          <h2 id="workflow-heading">Subtitle workflow</h2>
+        </div>
+        <div class="modes" role="group" aria-label="Subtitle workflow">
+          <button class="mode selected" data-mode="generate" aria-pressed="true">Generate Sinhala</button>
+          <button class="mode" data-mode="sync" aria-pressed="false">Auto Sync</button>
+        </div>
+        <label class="field">Audio track<select id="audio-track" disabled><option>Open a video</option></select></label>
+        <div class="field-grid">
+          <label class="field">Source language
+            <select id="language">
+              <option value="auto">Auto detect</option>
+              <option value="en">English</option><option value="si">Sinhala</option>
+              <option value="ta">Tamil</option><option value="hi">Hindi</option>
+              <option value="te">Telugu</option><option value="ml">Malayalam</option>
+              <option value="kn">Kannada</option><option value="bn">Bengali</option>
+              <option value="ur">Urdu</option><option value="pa">Punjabi</option>
+              <option value="mr">Marathi</option><option value="gu">Gujarati</option>
+              <option value="ko">Korean</option><option value="ja">Japanese</option>
+              <option value="zh">Mandarin Chinese</option><option value="yue">Cantonese</option>
+              <option value="es">Spanish</option><option value="fr">French</option>
+              <option value="de">German</option><option value="it">Italian</option>
+              <option value="pt">Portuguese</option><option value="ru">Russian</option>
+              <option value="ar">Arabic</option><option value="id">Indonesian</option>
+              <option value="th">Thai</option><option value="tr">Turkish</option>
+              <option value="vi">Vietnamese</option><option value="tl">Tagalog</option>
+            </select>
+          </label>
+          <label class="field">Speech model
+            <select id="model">
+              <option value="small">Small · balanced</option>
+              <option value="base">Base · faster</option>
+            </select>
+          </label>
+        </div>
+        <div id="generate-options">
+          <label class="field">Sinhala translation
+            <select id="translation-mode">
+              <option value="compact">Compact · smaller models</option>
+              <option value="detailed">Detailed · 3 GB model</option>
+            </select>
+          </label>
+          <label class="checkbox"><input id="autosave" type="checkbox" checked> Save generated SRT beside the video</label>
+        </div>
+        <div id="sync-options" hidden>
+          <label class="field">Matching method
+            <select id="match-method">
+              <option value="samples">Dialogue anchors</option>
+              <option value="precise">Match every cue</option>
+              <option value="audio">Speech timing only</option>
+            </select>
+          </label>
+          <p id="match-detail" class="muted">Checks speech across the video and compares dialogue at several points.</p>
+          <label class="checkbox automatic-check"><input id="auto-check" type="checkbox"> Check automatically when files are opened</label>
+        </div>
+        <button id="run" class="primary run" disabled>Generate Sinhala SRT</button>
+        <p id="run-hint" class="muted">Open a video to begin.</p>
+        <div id="progress-panel" class="progress-panel" hidden>
+          <div class="progress-heading"><span id="job-stage">Starting</span><span id="job-percent"></span></div>
+          <progress id="job-progress" max="100"></progress>
+          <button id="cancel">Cancel job</button>
+        </div>
+        <div id="job-result" class="result" role="status" hidden></div>
+      </section>
+
+      <section class="card timing" aria-labelledby="timing-heading">
+        <div class="section-heading timing-heading">
+          <h2 id="timing-heading">Live timing</h2>
+          <button id="undo" class="subtle" disabled>Undo</button>
+        </div>
+        <label class="field">Apply to
+          <select id="scope">
+            <option value="all">All subtitles</option>
+            <option value="from">Selected cue onward</option>
+            <option value="one">Selected cue only</option>
+          </select>
+        </label>
+        <div class="nudge-row" role="group" aria-label="Nudge subtitle timing">
+          <button data-shift="-1000" title="One second earlier" disabled>−1s</button>
+          <button data-shift="-500" title="Half a second earlier" disabled>−0.5s</button>
+          <button data-shift="-100" title="One tenth of a second earlier" disabled>−0.1s</button>
+          <button data-shift="100" title="One tenth of a second later" disabled>+0.1s</button>
+          <button data-shift="500" title="Half a second later" disabled>+0.5s</button>
+          <button data-shift="1000" title="One second later" disabled>+1s</button>
+        </div>
+        <form id="shift-form" class="shift-form">
+          <label class="visually-hidden" for="shift-value">Shift amount in seconds</label>
+          <input type="number" id="shift-value" step="0.001" placeholder="Seconds" disabled>
+          <button id="shift-apply" disabled>Apply shift</button>
+        </form>
+        <div class="anchor-panel">
+          <h3>Match cue to playhead</h3>
+          <p class="muted">Set a point on the first word. Set a second point on a later line to fix drift.</p>
+          <div class="anchor-buttons">
+            <button id="point-one" disabled>Set point 1</button>
+            <button id="point-two" disabled>Set point 2</button>
+          </div>
+          <p id="anchor-points" class="anchor-points muted" hidden></p>
+        </div>
+        <p class="keyboard muted"><kbd>[</kbd> earlier <kbd>]</kbd> later <kbd>Space</kbd> play or pause</p>
+      </section>
+      <button id="download" class="subtle download" disabled>Download SRT from browser</button>
+    </aside>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
