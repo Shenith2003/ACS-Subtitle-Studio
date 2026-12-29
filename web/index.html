@@ -7,6 +7,7 @@
   <link rel="icon" href="studio.svg" type="image/svg+xml">
   <link rel="stylesheet" href="studio.css">
   <script src="editor.js" defer></script>
+  <script src="batch.js" defer></script>
 </head>
 <body>
   <header class="app-bar">
@@ -16,15 +17,24 @@
       <span class="local"><span></span> Local</span>
     </div>
     <div class="header-actions">
-      <button id="open-video">Open video</button>
-      <label class="button" id="srt-label" for="srt-file">Open SRT</label>
-      <input id="srt-file" class="visually-hidden" type="file" accept=".srt,application/x-subrip">
-      <button id="save" class="primary" disabled>Save SRT</button>
+      <div class="editor-actions" id="editor-actions">
+        <button id="batch-open" aria-controls="batch-view" disabled>
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+            <path d="m2 6 8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/>
+          </svg>
+          Batch Sync
+        </button>
+        <button id="open-video">Open video</button>
+        <label class="button" id="srt-label" for="srt-file">Open SRT</label>
+        <input id="srt-file" class="visually-hidden" type="file" accept=".srt,application/x-subrip">
+        <button id="save" class="primary" disabled>Save SRT</button>
+      </div>
+      <button id="batch-back" aria-controls="editor-view" hidden>← Back to editor</button>
       <button id="exit" class="exit" title="Stop the local studio">Exit</button>
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" id="editor-view">
     <div class="main-column">
       <section class="player card" id="player" aria-label="Video preview">
         <div class="player-heading">
@@ -207,6 +217,64 @@
       </section>
       <button id="download" class="subtle download" disabled>Download SRT from browser</button>
     </aside>
+  </main>
+  <main class="batch" id="batch-view" aria-labelledby="batch-heading" hidden>
+    <div class="batch-title">
+      <h2 id="batch-heading">Batch Sync</h2>
+      <p class="muted">Match a season with its Sinhala subtitles and sync one episode at a time.</p>
+    </div>
+
+    <form class="card batch-setup" id="batch-form">
+      <div class="batch-folders">
+        <div class="batch-path">
+          <label class="field">Video folder
+            <input id="batch-folder" required placeholder="Paste a season folder path" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="button" id="batch-browse" aria-label="Browse for video folder">Browse</button>
+        </div>
+        <div class="batch-path">
+          <label class="field">SRT folder (optional)
+            <input id="batch-srt-folder" placeholder="Same as video folder" autocomplete="off" spellcheck="false">
+          </label>
+          <button type="button" id="batch-srt-browse" aria-label="Browse for SRT folder">Browse</button>
+        </div>
+        <button id="batch-scan">Scan folders</button>
+      </div>
+      <div class="batch-settings">
+        <label class="field">Matching method<select id="batch-method"></select></label>
+        <label class="field">Source language<select id="batch-language"></select></label>
+        <label class="field">Speech model<select id="batch-model"></select></label>
+        <p class="muted">Includes subfolders. Uses each video’s default audio track.</p>
+      </div>
+    </form>
+    <p class="result error" id="batch-error" role="alert" hidden></p>
+
+    <section class="card batch-queue" aria-labelledby="batch-queue-title">
+      <div class="batch-toolbar">
+        <div>
+          <h3 id="batch-queue-title">Episodes <span class="count" id="batch-count">0</span></h3>
+          <p id="batch-summary" class="muted" role="status"></p>
+        </div>
+        <button id="batch-start" class="primary" disabled>Sync selected</button>
+        <button id="batch-cancel" hidden>Cancel batch</button>
+      </div>
+      <div id="batch-progress" hidden>
+        <div class="progress-heading"><strong id="batch-stage"></strong><span id="batch-percent"></span></div>
+        <progress id="batch-bar" max="100" aria-labelledby="batch-stage"></progress>
+      </div>
+      <div id="batch-empty">
+        <strong>Scan your folders to preview matches</strong>
+        <p class="muted">Episode numbers like <code>S01E02</code> or <code>1x02</code> help pair files with different names.</p>
+      </div>
+      <div id="batch-list" hidden>
+        <div class="batch-columns batch-head">
+          <input id="batch-all" type="checkbox" aria-label="Select all matched episodes">
+          <span>Episode</span><span>Video</span><span>Subtitle file</span><span>Status</span>
+        </div>
+        <div id="batch-rows"></div>
+      </div>
+      <p class="muted batch-footnote">Synced files are saved beside each video as <code>video.synced.srt</code>. Existing files stay intact. Uncertain timing needs manual review.</p>
+    </section>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

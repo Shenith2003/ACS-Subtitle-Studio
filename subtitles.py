@@ -58,10 +58,14 @@ def parse_srt_with_stats(source):
 
 
 def load_srt(path):
+    return load_srt_with_stats(path)[0]
+
+
+def load_srt_with_stats(path):
     if path.stat().st_size > 8_000_000:
         raise ValueError("Choose an SRT file smaller than 8 MB.")
     try:
-        return parse_srt(path.read_text(encoding="utf-8-sig"))
+        return parse_srt_with_stats(path.read_text(encoding="utf-8-sig"))
     except UnicodeError as error:
         raise ValueError("Save the subtitle as UTF-8 and reopen it.") from error
 
@@ -114,11 +118,18 @@ def srt_bytes(cues):
 
 
 def save_generated(video, cues):
-    video = Path(video)
-    variants = [video.with_suffix(".srt"), video.with_suffix(".si.srt")]
+    return _save_unique(Path(video), cues, [".srt", ".si.srt"], ".si")
+
+
+def save_synced(video, cues):
+    return _save_unique(Path(video), cues, [".synced.srt"], ".synced")
+
+
+def _save_unique(video, cues, suffixes, prefix):
     data = srt_bytes(cues)
-    for index in range(1, 10_001):
-        path = variants[index - 1] if index <= 2 else video.with_suffix(f".si.{index - 1}.srt")
+    for index in range(10_000):
+        suffix = suffixes[index] if index < len(suffixes) else f"{prefix}.{index - len(suffixes) + 2}.srt"
+        path = video.with_suffix(suffix)
         try:
             with path.open("xb") as stream:
                 try:

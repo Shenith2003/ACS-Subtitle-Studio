@@ -92,6 +92,7 @@ function selectedCue() {
 
 function updateControls() {
   const busy = waiting || Boolean(job && job.status === "working");
+  if (typeof Batch !== "undefined") Batch.updateBusy(busy || dialogBusy);
   const hasCues = cues.length > 0;
   const canPlay = ready();
   const cueSelected = selected !== null;
@@ -439,6 +440,7 @@ function jobResult(message, error = false) {
 
 function setJob(record) {
   job = record;
+  if (job?.action === "batch") Batch.progress(job);
   const working = job?.status === "working";
   $("progress-panel").hidden = !working;
   if (working) {
@@ -449,6 +451,43 @@ function setJob(record) {
     else progress.value = job.percent;
   }
   updateControls();
+}
+
+async function startBatch(selection) {
+  if (waiting || dialogBusy || job?.status === "working") throw new Error("A job is already running.");
+  waiting = true;
+  updateControls();
+  try {
+    setJob(await api("start", {...selection, action: "batch"}));
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(checkJob, 450);
+  } finally {
+    waiting = false;
+    updateControls();
+  }
+}
+
+async function openBatchItem(jobId, id) {
+  if (waiting || dialogBusy || job?.status === "working") return;
+  if (cues.length && !confirm("Replace the current video and subtitles? Unsaved edits in the editor will be lost.")) return;
+  waiting = true;
+  updateControls();
+  try {
+    const result = await api("batch-open", {jobId, id});
+    setJob(null);
+    setVideo(result.video);
+    replaceCues(result.cues, result.name);
+    setMode("sync");
+    if (result.sync.confidence === "Review") {
+      jobResult("Timing needs review. The original cues are loaded. Use Set point 1 to match a line.", true);
+    } else if (result.sync.review) {
+      jobResult("Review " + result.sync.review + " marked cues.");
+    }
+    Batch.hide();
+  } finally {
+    waiting = false;
+    updateControls();
+  }
 }
 
 async function startAction(action) {
@@ -528,10 +567,16 @@ async function checkJob() {
     if (current?.status === "done") waiting = true;
     setJob(current);
     if (current?.status === "working") pollTimer = setTimeout(checkJob, 650);
+    else if (current?.action === "batch") return;
     else if (current?.status === "done") await completeJob(current);
     else if (current?.status === "error") jobResult(current.error, true);
     else if (current?.status === "cancelled") jobResult("Job cancelled.");
   } catch (error) {
+    if (job?.action === "batch" && job.status === "working") {
+      notify("Reconnecting to the batch queue…", true);
+      pollTimer = setTimeout(checkJob, 2500);
+      return;
+    }
     jobResult(error.message, true);
     setJob(null);
   } finally {
@@ -690,6 +735,7 @@ video.addEventListener("error", () => {
   updateControls();
 });
 document.addEventListener("keydown", event => {
+  if ($("editor-view").hidden) return;
   if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
   if (event.code === "Space" && !event.target.closest("button, summary")) playback();
   else if (event.code === "ArrowLeft") seekTo(video.currentTime - 5);
@@ -716,12 +762,22 @@ $("exit").addEventListener("click", async () => {
   }
 });
 
-api("session").then(state => {
-  if (state.video) setVideo(state.video);
-  if (state.job) {
-    if (state.job.action === "sync") setMode("sync");
-    setJob(state.job);
-    if (state.job.status === "working" || state.job.status === "done") checkJob();
+window.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const state = await api("session");
+    if (state.video) setVideo(state.video);
+    if (state.batchPlan) Batch.restore(state.batchPlan);
+    if (state.batchJob) Batch.progress(state.batchJob);
+    if (state.batchPlan && !state.job && !state.video) Batch.show();
+    if (state.job) {
+      if (state.job.action === "sync") setMode("sync");
+      setJob(state.job);
+      if (state.job.action === "batch") Batch.show();
+      if (state.job.status === "working" || (state.job.status === "done" && state.job.action !== "batch")) checkJob();
+    }
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    updateControls();
   }
-}).catch(error => notify(error.message, true));
-updateControls();
+});

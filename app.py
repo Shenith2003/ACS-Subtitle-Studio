@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from batch import BatchJob, BatchPlan
 from media import FFMPEG_OPTIONS, VIDEO_EXTENSIONS, probe
 from subtitles import parse_srt_with_stats, srt_bytes
 
@@ -25,6 +26,7 @@ ASSETS = {
     "": ("index.html", "text/html; charset=utf-8"),
     "studio.css": ("studio.css", "text/css; charset=utf-8"),
     "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
+    "batch.js": ("batch.js", "application/javascript; charset=utf-8"),
     "studio.svg": ("studio.svg", "image/svg+xml"),
 }
 VIDEO_MIME = {".mkv": "video/x-matroska", ".m4v": "video/mp4", ".m2ts": "video/mp2t"}
@@ -44,7 +46,9 @@ def pick_file(mode, folder, name=""):
     window.withdraw()
     window.attributes("-topmost", True)
     try:
-        if mode == "video":
+        if mode == "folder":
+            selected = filedialog.askdirectory(parent=window, title="Choose a season or subtitle folder", initialdir=folder, mustexist=True)
+        elif mode == "video":
             options = [("Video files", " ".join("*" + extension for extension in VIDEO_EXTENSIONS)), ("All files", "*.*")]
             selected = filedialog.askopenfilename(parent=window, title="Open a movie or episode", initialdir=folder, filetypes=options)
         else:
@@ -202,32 +206,84 @@ class Studio:
         self.token = secrets.token_urlsafe(22)
         self.video = None
         self.job = None
+        self.batch_plan = None
+        self.batch_job = None
         self.serial = 0
         self.lock = threading.RLock()
         self.picker_lock = threading.Lock()
 
-    def dialog(self, mode, name=""):
+    def dialog(self, mode, name="", initial=""):
         with self.picker_lock:
             folder = str(self.video["path"].parent) if self.video else default_directory()
+            if mode == "folder" and isinstance(initial, str) and initial and Path(initial).is_dir():
+                folder = initial
             cmd = [sys.executable, str(ROOT / "app.py"), "--pick", mode, folder, name]
             result = subprocess.run(cmd, capture_output=True, **FFMPEG_OPTIONS)
         if result.returncode:
+            if mode == "folder":
+                raise ValueError("The folder picker is unavailable. Paste a folder path instead.")
             if mode == "video":
                 raise ValueError("The file picker is unavailable. Use Paste video path to open the file.")
             raise ValueError("The Save dialog is unavailable. Use Download SRT to save from the browser.")
         return json.loads(result.stdout)
+
+    def session(self):
+        with self.lock:
+            return {
+                "video": self.video_data(),
+                "job": self.job.snapshot() if self.job else None,
+                "batchPlan": self.batch_plan.snapshot() if self.batch_plan else None,
+                "batchJob": self.batch_job.snapshot() if self.batch_job and self.batch_job is not self.job else None,
+            }
+
+    def _require_idle(self):
+        if self.job and self.job.snapshot()["status"] == "working":
+            raise ValueError("Finish or cancel the current job first.")
+
+    def _clear_job(self):
+        if self.job and self.job.action != "batch":
+            self.job.result.unlink(missing_ok=True)
+        self.job = None
+
+    def scan_batch(self, data):
+        with self.lock:
+            self._require_idle()
+            self.serial += 1
+            number = self.serial
+        plan = BatchPlan(number, data)
+        with self.lock:
+            self._require_idle()
+            if number != self.serial:
+                raise ValueError("Another action changed the session. Scan again.")
+            if self.batch_job:
+                self.batch_job.discard()
+                if self.job is self.batch_job:
+                    self.job = None
+                self.batch_job = None
+            self.batch_plan = plan
+            return plan.snapshot()
+
+    def open_batch_item(self, data):
+        with self.lock:
+            self._require_idle()
+            batch = self.batch_job
+            row = data.get("id")
+            if not batch or batch.id != data.get("jobId") or type(row) is not int or row not in batch.results:
+                raise ValueError("This batch result is no longer available.")
+            item = next(entry for entry in batch.items if entry["id"] == row)
+            result = json.loads(batch.results[row].read_text(encoding="utf-8"))
+            name = Path(item["saved"] or batch.plan.subtitles[item["subtitle"]]).name
+            return {"video": self.open(str(batch.plan.videos[row])), "name": name,
+                    "cues": result["cues"], "sync": result["sync"]}
 
     def open(self, raw_path):
         if not raw_path:
             return {"cancelled": True}
         path = validate_file(raw_path)
         with self.lock:
-            if self.job and self.job.snapshot()["status"] == "working":
-                raise ValueError("Finish or cancel the current job before opening another video.")
+            self._require_idle()
             info = probe(path)
-            if self.job:
-                self.job.result.unlink(missing_ok=True)
-                self.job = None
+            self._clear_job()
             for leftover in self.workspace.glob("audio-*.wav"):
                 leftover.unlink(missing_ok=True)
             for leftover in self.workspace.glob("preview-*.mp4"):
@@ -245,24 +301,38 @@ class Studio:
         video = self.video
         return {**video["info"], "id": video["id"], "url": f"media/video/{video['id']}"}
 
+    def _launch(self, job):
+        self._clear_job()
+        self.job = job
+        job.thread = threading.Thread(target=job.run, daemon=True)
+        job.thread.start()
+        return job.snapshot()
+
     def start(self, data):
         with self.lock:
-            if not self.video or data.get("videoId") != self.video["id"]:
-                raise ValueError("Open the video before starting a job.")
-            previous = self.job
-            if previous and previous.snapshot()["status"] == "working":
-                raise ValueError("A job is already running.")
-            info = self.video["info"]
-            track = data.get("track", info["defaultTrack"])
-            action = data.get("action")
-            if action not in ("preview", "generate", "sync"):
-                raise ValueError("Choose a studio action.")
-            if (track is None and (action != "preview" or info["tracks"])) or (track is not None and (type(track) is not int or track not in [row["index"] for row in info["tracks"]])):
-                raise ValueError("Choose an audio track for this video.")
+            self._require_idle()
             model = data.get("model", "small")
             language = data.get("language", "auto")
             if model not in ("base", "small") or not isinstance(language, str) or not re.fullmatch(r"auto|[a-z]{2,3}", language):
                 raise ValueError("Choose a speech model and a source language.")
+            action = data.get("action")
+            if action == "batch":
+                if self.batch_plan is None:
+                    raise ValueError("Scan a season folder first.")
+                self.serial += 1
+                batch = BatchJob(self.serial, self.batch_plan, data, self.workspace, self.model_cache, Job)
+                if self.batch_job:
+                    self.batch_job.discard()
+                self.batch_job = batch
+                return self._launch(batch)
+            if not self.video or data.get("videoId") != self.video["id"]:
+                raise ValueError("Open the video before starting a job.")
+            info = self.video["info"]
+            track = data.get("track", info["defaultTrack"])
+            if action not in ("preview", "generate", "sync"):
+                raise ValueError("Choose a studio action.")
+            if (track is None and (action != "preview" or info["tracks"])) or (track is not None and (type(track) is not int or track not in [row["index"] for row in info["tracks"]])):
+                raise ValueError("Choose an audio track for this video.")
             self.serial += 1
             number = self.serial
             config = {
@@ -279,18 +349,14 @@ class Studio:
                 cues = data.get("cues")
                 srt_bytes(cues)
                 config.update(cues=[{**cue, "start": max(0, cue["start"])} for cue in cues if cue["end"] > max(0, cue["start"])], precise=bool(data.get("precise")), speedOnly=bool(data.get("speedOnly")))
-            if previous:
-                previous.result.unlink(missing_ok=True)
-            job = Job(number, config, self.workspace)
-            self.job = job
-            job.thread = threading.Thread(target=job.run, daemon=True)
-            job.thread.start()
-            return job.snapshot()
+            return self._launch(Job(number, config, self.workspace))
 
     def result(self):
         with self.lock:
             if not self.job or self.job.snapshot()["status"] != "done":
                 raise ValueError("The result is still being prepared.")
+            if self.job.action == "batch":
+                return self.job.snapshot()
             result = json.loads(self.job.result.read_text(encoding="utf-8"))
             if "preview" in result:
                 number = self.job.id
@@ -413,7 +479,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.command != "HEAD":
                     self.wfile.write(data)
             elif route == "api/session":
-                self.respond({"video": studio.video_data(), "job": studio.job.snapshot() if studio.job else None})
+                self.respond(studio.session())
             elif route == "api/job":
                 self.respond(studio.job.snapshot() if studio.job else None)
             elif route == "api/result":
@@ -447,6 +513,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("The studio request has an invalid format.")
             if route == "api/open-video":
                 result = studio.open(data.get("path") if "path" in data else studio.dialog("video"))
+            elif route == "api/batch-folder":
+                result = {"folder": studio.dialog("folder", initial=data.get("folder")) or ""}
+            elif route == "api/batch-scan":
+                result = studio.scan_batch(data)
+            elif route == "api/batch-open":
+                result = studio.open_batch_item(data)
             elif route == "api/parse":
                 source = data.get("text")
                 if not isinstance(source, str):

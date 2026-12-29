@@ -34,6 +34,18 @@ Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffp
 
 **Review** පෙන්නුවොත් preview එකේ timing අහලා match කරන්න. වෙනස් scene cuts තියෙන තැනකට **Selected cue onward** තෝරා shift කරන්න.
 
+## Season එකම Batch Sync කරන්න
+
+1. උඩ තියෙන **Batch Sync** ඔබන්න. **Video folder** එකට season එකේ videos තියෙන folder එක තෝරන්න. Folder path එක paste කරන්නත් පුළුවන්.
+2. SRT files ඒ folder එකේම හෝ ඒක ඇතුළේ subfolder එකක තියෙනවා නම් **SRT folder** හිස්ව තබන්න. වෙන තැනක තියෙනවා නම් ඒ folder එක තෝරන්න.
+3. **Scan folders** ඔබන්න. `S01E02`, `1x02`, `Season 1 Episode 2` වගේ episode අංක අනුව වෙනස් release නම් තියෙන files ගළපනවා. උදාහරණයක් විදිහට `Journey.S01E02.1080p.mkv` සහ `Journey.1x02.WEB.si.srt` එකට ගැළපෙනවා.
+4. ලැයිස්තුව බලන්න. එකම නම තියෙන SRT එකට ප්‍රමුඛතාව ලැබෙනවා. ගැළපීම් කිහිපයක් තියෙන විට **Subtitle file** යටින් අවශ්‍ය එක තෝරන්න. තීරණය කරන්න බැරි ඒවා සහ SRT නැති ඒවා ස්වයංක්‍රීයව තෝරන්නේ නැහැ. එකම SRT එක episodes දෙකකට යොදන්න බැහැ.
+5. **Matching method** තෝරලා **Sync selected** ඔබන්න. Episode අනුපිළිවෙළට එක වරකට එක බැගින්, ඒ video එකේ default audio track එක භාවිත කරලා Auto Sync කරනවා. වෙනත් audio track එකක් අවශ්‍ය නම් ඒ episode එක තනිව Auto Sync කරන්න.
+
+සාර්ථක ප්‍රතිඵල video එක ළඟම `Journey.S01E02.1080p.synced.srt` වගේ UTF-8 files විදිහට save වෙනවා. කලින් result එකක් තිබුණොත් `.synced.2.srt` වගේ අලුත් නමක් ලැබෙනවා. මුල් SRT එක වෙනස් වෙන්නේ නැහැ. නැවත scan කරද්දී මේ results තෝරන්නේ නැහැ.
+
+Timing ගැන විශ්වාසයක් නැත්නම් **Review** පෙන්වනවා. **No file saved** නම් queue එක ඉවර වුණාම **Open in editor** ඔබලා ඒ episode එක අතින් හදන්න. **Failed** වුණු episode එකක් නිසා අනෙක් ඒවා නතර වෙන්නේ නැහැ. **Cancel batch** කළොත් එතෙක් save කළ files ඉතිරි වෙනවා. Browser එක refresh කළත් queue එක දිගටම වැඩ කරනවා. අවසන් වනතුරු Studio එක **Exit** කරන්න එපා.
+
 ## වීඩියෝව play කරන ගමන් හදන්න
 
 - **[** සහ **]** යතුරු වලින් subtitle එක 0.1s කලින් හෝ පස්සට ගෙනියන්න. **Shift** එක්ක ඒ යතුරු ඔබලා 1s බැගින් වෙනස් කරන්න.
