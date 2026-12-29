@@ -90,6 +90,19 @@ function selectedCue() {
   return cues.find(cue => cue.id === selected);
 }
 
+function updateSpeechControls(busy, method, prefix = "") {
+  const language = $(prefix + "language");
+  const hint = $(prefix + "language-detail");
+  const timingOnly = method === "audio";
+  language.disabled = $(prefix + "model").disabled = busy || timingOnly;
+  hint.hidden = !timingOnly && language.value !== "multi";
+  if (!hint.hidden) {
+    hint.textContent = timingOnly ? "Speech recognition and language detection are off for this method."
+      : method === "samples" ? "Checks selected speech sections for language changes. Sampling can miss brief switches. Detection takes longer."
+      : "Checks each speech section for language changes within the audio track. Detection takes longer.";
+  }
+}
+
 function updateControls() {
   const busy = waiting || Boolean(job && job.status === "working");
   if (typeof Batch !== "undefined") Batch.updateBusy(busy || dialogBusy);
@@ -101,8 +114,14 @@ function updateControls() {
   $("srt-file").disabled = busy;
   $("srt-label").classList.toggle("disabled", busy);
   $("audio-track").disabled = busy || !media || !media.tracks.length;
-  $("language").disabled = busy;
-  $("model").disabled = busy;
+  updateSpeechControls(busy, mode === "sync" ? $("match-method").value : "generate");
+  if (mode === "sync") {
+    $("match-detail").textContent = {
+      samples: "Checks speech across the video and compares dialogue at several points.",
+      precise: "Recognizes dialogue across the whole video and adjusts confident cue matches individually.",
+      audio: "Checks speech intervals across the video for an overall delay or drift."
+    }[$("match-method").value];
+  }
   $("translation-mode").disabled = busy;
   $("preview").disabled = busy || !media;
   $("preview-empty").disabled = busy || !media;
@@ -223,6 +242,29 @@ function buildTimeline() {
   });
 }
 
+const languageNames = new Intl.DisplayNames(["en"], {type: "language"});
+
+function languageName(code) {
+  return /^[a-z]{2,3}$/i.test(code) ? languageNames.of(code) : code;
+}
+
+function languageBadge(cue) {
+  const badge = document.createElement("span");
+  badge.className = "cue-language";
+  badge.textContent = cue.detectedLanguage.toUpperCase();
+  badge.title = languageName(cue.detectedLanguage);
+  if (Number.isFinite(cue.languageProbability)) {
+    badge.title += " · " + Math.round(cue.languageProbability * 100) + "% confidence";
+  }
+  if (cue.languageReview) {
+    badge.classList.add("uncertain");
+    badge.textContent += " ?";
+    badge.title += " · Review language";
+  }
+  badge.setAttribute("aria-label", badge.title);
+  return badge;
+}
+
 function drawCues() {
   rows = new Map();
   const query = $("search").value.trim().toLocaleLowerCase();
@@ -243,6 +285,7 @@ function drawCues() {
     time.textContent = clock(cue.start);
     const text = document.createElement("span");
     text.className = "cue-text-value";
+    if (cue.detectedLanguage) text.append(languageBadge(cue));
     if (cue.review || cue.syncReview) {
       const mark = document.createElement("span");
       mark.className = "review-mark";
@@ -438,6 +481,30 @@ function jobResult(message, error = false) {
   result.hidden = false;
 }
 
+function languageSummary(result, method) {
+  const names = (result.languages || []).map(languageName).join(", ");
+  const scope = method === "samples" ? " in sampled dialogue" : "";
+  let message = (names ? "Detected " + names : "No language detected") + scope + ".";
+  if (result.review) message += " Review " + result.review + (result.review === 1 ? " marked cue." : " marked cues.");
+  if (result.languageReview) {
+    message += " " + result.languageReview + (result.languageReview === 1 ? " uncertain language match" : " uncertain language matches") + " (?).";
+  }
+  return message;
+}
+
+function timingReview(count) {
+  return "Review timing for " + count + (count === 1 ? " marked cue." : " marked cues.");
+}
+
+function restoreSpeechSettings(record) {
+  if (Number.isInteger(record.track)) $("audio-track").value = String(record.track);
+  if (record.language) $("language").value = record.language;
+  if (record.model) $("model").value = record.model;
+  if (record.method) $("match-method").value = record.method;
+  if (record.translationMode) $("translation-mode").value = record.translationMode;
+  setMode(record.action === "generate" ? "generate" : "sync");
+}
+
 function setJob(record) {
   job = record;
   if (job?.action === "batch") Batch.progress(job);
@@ -477,11 +544,14 @@ async function openBatchItem(jobId, id) {
     setJob(null);
     setVideo(result.video);
     replaceCues(result.cues, result.name);
-    setMode("sync");
+    restoreSpeechSettings(result);
+    const languages = result.language === "multi" ? languageSummary(result, result.method) : "";
     if (result.sync.confidence === "Review") {
-      jobResult("Timing needs review. The original cues are loaded. Use Set point 1 to match a line.", true);
+      jobResult("Timing needs review. The original cues are loaded. Use Set point 1 to match a line. " + languages, true);
     } else if (result.sync.review) {
-      jobResult("Review " + result.sync.review + " marked cues.");
+      jobResult(timingReview(result.sync.review) + " " + languages);
+    } else if (languages) {
+      jobResult(languages);
     }
     Batch.hide();
   } finally {
@@ -509,6 +579,7 @@ async function startAction(action) {
       actionData.cues = cues;
       actionData.precise = $("match-method").value === "precise";
       actionData.speedOnly = $("match-method").value === "audio";
+      if (actionData.speedOnly) actionData.language = "auto";
     }
     setJob(await api("start", actionData));
     clearTimeout(pollTimer);
@@ -532,14 +603,13 @@ async function completeJob(current) {
   } else if (current.action === "generate") {
     const name = result.saved ? result.saved.split(/[\\/]/).at(-1) : fallbackName(false);
     replaceCues(result.cues, name);
-    const languages = result.languages.map(language => language.toUpperCase()).join(", ");
-    let message = result.cues.length.toLocaleString() + " Sinhala cues ready. Detected audio language " + languages + ".";
-    if (result.review) message += " Review " + result.review + " marked cues.";
+    let message = result.cues.length.toLocaleString() + " Sinhala cues ready. " + languageSummary(result);
     if (result.saved) message += " Saved to " + result.saved;
     if (result.saveError) message += " " + result.saveError;
     jobResult(message, Boolean(result.saveError));
   } else {
-    if (result.sync.applied || result.sync.review) {
+    const refreshLanguages = current.language === "multi" || cues.some(cue => cue.detectedLanguage);
+    if (result.sync.applied || result.sync.review || refreshLanguages) {
       if (cues.length === result.cues.length) {
         applyCues(result.cues.map((cue, index) => ({...cue, id: cues[index].id})));
       } else {
@@ -549,14 +619,15 @@ async function completeJob(current) {
       replaceCues(result.cues, fallbackName(true));
     }
     const summary = result.sync;
+    const languages = current.language === "multi" ? " " + languageSummary(result, current.method) : "";
     if (summary.confidence === "Review") {
-      jobResult("The timing evidence needs review. Select a line and use Set point 1 to match it to the dialogue.", true);
+      jobResult("The timing evidence needs review. Select a line and use Set point 1 to match it to the dialogue." + languages, true);
     } else {
       const shift = (summary.offset >= 0 ? "+" : "−") + Math.abs(summary.offset / 1000).toFixed(3) + "s";
       const drift = summary.scale !== 1 ? " · drift " + ((summary.scale - 1) * 100).toFixed(3) + "%" : "";
       const exact = summary.exact ? " · " + summary.exact + " cues matched individually" : "";
-      const review = summary.review ? " Review " + summary.review + " marked cues." : "";
-      jobResult((summary.applied ? "Applied " + shift + drift : "Already in sync") + " · " + summary.confidence + " confidence · " + summary.anchors + " dialogue anchors" + exact + "." + review);
+      const review = summary.review ? " " + timingReview(summary.review) : "";
+      jobResult((summary.applied ? "Applied " + shift + drift : "Already in sync") + " · " + summary.confidence + " confidence · " + summary.anchors + " dialogue anchors" + exact + "." + review + languages);
     }
   }
 }
@@ -683,15 +754,10 @@ $("shift-form").addEventListener("submit", event => {
 for (const button of nudgeButtons) button.addEventListener("click", () => shiftBy(Number(button.dataset.shift)));
 for (const button of modeButtons) button.addEventListener("click", () => setMode(button.dataset.mode));
 $("audio-track").addEventListener("change", updateControls);
+$("language").addEventListener("change", updateControls);
 $("translation-mode").addEventListener("change", updateControls);
 $("auto-check").addEventListener("change", maybeAutoSync);
-$("match-method").addEventListener("change", () => {
-  $("match-detail").textContent = {
-    samples: "Checks speech across the video and compares dialogue at several points.",
-    precise: "Recognizes dialogue across the whole video and adjusts confident cue matches individually.",
-    audio: "Checks speech intervals across the video for an overall delay or drift."
-  }[$("match-method").value];
-});
+$("match-method").addEventListener("change", updateControls);
 $("run").addEventListener("click", () => startAction(mode));
 $("preview").addEventListener("click", () => startAction("preview"));
 $("preview-empty").addEventListener("click", () => startAction("preview"));
@@ -770,7 +836,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (state.batchJob) Batch.progress(state.batchJob);
     if (state.batchPlan && !state.job && !state.video) Batch.show();
     if (state.job) {
-      if (state.job.action === "sync") setMode("sync");
+      if (["generate", "sync"].includes(state.job.action)) restoreSpeechSettings(state.job);
       setJob(state.job);
       if (state.job.action === "batch") Batch.show();
       if (state.job.status === "working" || (state.job.status === "done" && state.job.action !== "batch")) checkJob();

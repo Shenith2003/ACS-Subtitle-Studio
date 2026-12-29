@@ -21,11 +21,12 @@ class BatchQueueTests(unittest.TestCase):
                 "1\n00:00:01,000 --> 00:00:02,000\n\n"
                 f"2\n00:00:03,000 --> 00:00:04,000\nආයුබෝවන් {episode}\n", encoding="utf-8")
         self.studio = Studio(root)
-        self.enterContext(patch("batch.probe", return_value={
+        self.probe = self.enterContext(patch("batch.probe", return_value={
             "defaultTrack": 1, "tracks": [{"index": 1}], "duration": 5000,
         }))
-        self.enterContext(patch.object(Job, "run", autospec=True, side_effect=self.worker))
+        self.run_job = self.enterContext(patch.object(Job, "run", autospec=True, side_effect=self.worker))
         self.addCleanup(self.studio.stop)
+        self.results = {}
         self.started = []
         self.review = None
         self.pause = None
@@ -43,7 +44,9 @@ class BatchQueueTests(unittest.TestCase):
             return
         sync = dict(offset=0, scale=1, applied=False, review=0, anchors=0, exact=0,
                     confidence="Review" if episode == self.review else "High")
-        job.result.write_text(json.dumps(dict(cues=job.config["cues"], sync=sync)), encoding="utf-8")
+        result = dict(cues=job.config["cues"], sync=sync) if job.action == "sync" else dict(cues=[])
+        result.update(self.results.get(episode, {}))
+        job.result.write_text(json.dumps(result), encoding="utf-8")
         job.status = "done"
 
     def scan(self):
@@ -59,6 +62,55 @@ class BatchQueueTests(unittest.TestCase):
         snapshot = job.snapshot()
         self.assertEqual(snapshot["status"], status)
         return snapshot["items"]
+
+    def test_multi_language_settings_survive_generate_and_sync_snapshots(self):
+        with patch("app.probe", self.probe):
+            video = self.studio.open(str(self.folder / "Show.S01E01.mkv"))
+        request = dict(videoId=video["id"], language="multi", model="base")
+        cues = load_srt(self.subs / "Show.S01E01.si.srt")
+        for action, options, method in (
+            ("generate", dict(translationMode="detailed"), None),
+            ("sync", dict(cues=cues), "samples"),
+            ("sync", dict(cues=cues, precise=True), "precise"),
+        ):
+            with self.subTest(action=action, method=method):
+                record = self.studio.start(dict(request, action=action, **options))
+                self.studio.job.thread.join(timeout=5)
+                self.assertEqual(self.studio.job.config["language"], "multi")
+                restored = self.studio.session()["job"]
+                self.assertEqual(restored["status"], "done")
+                for snapshot in (record, restored):
+                    self.assertEqual(snapshot["language"], "multi")
+                    self.assertEqual(snapshot["model"], "base")
+                    self.assertEqual(snapshot["translationMode"], options.get("translationMode", "compact"))
+                    self.assertEqual(snapshot.get("method"), method)
+
+    def test_multi_language_batch_preserves_detections_per_episode_for_review(self):
+        cues = [
+            dict(start=500, end=1200, text="ආයුබෝවන්", detectedLanguage="en",
+                 languageProbability=0.98, languageReview=False),
+            dict(start=2000, end=3000, text="සුබ උදෑසනක්", detectedLanguage="fr",
+                 languageProbability=0.46, languageReview=True),
+        ]
+        self.results["E01"] = dict(cues=cues, languages=["en", "fr"], languageReview=1)
+        self.results["E02"] = dict(languages=["ja"], languageReview=0)
+        request = dict(self.scan(), language="multi", method="precise")
+        request["pairs"] = request["pairs"][:2]
+        record = self.studio.start(request)
+        items = self.finish()
+        self.assertEqual(record["language"], "multi")
+        configs = [call.args[0].config for call in self.run_job.call_args_list]
+        self.assertEqual([config["language"] for config in configs], ["multi", "multi"])
+        self.assertTrue(all(config["precise"] and not config["speedOnly"] for config in configs))
+        self.assertEqual([item["languages"] for item in items], [["en", "fr"], ["ja"]])
+        self.assertEqual([item["languageReview"] for item in items], [1, 0])
+        self.assertEqual([item["status"] for item in items], ["review", "done"])
+        with patch("app.probe", self.probe):
+            opened = self.studio.open_batch_item({"jobId": record["id"], "id": items[0]["id"]})
+        self.assertEqual(opened["language"], "multi")
+        self.assertEqual(opened["languages"], ["en", "fr"])
+        self.assertEqual(opened["languageReview"], 1)
+        self.assertEqual(opened["cues"], cues)
 
     def test_sequential_sync_preserves_inputs_and_excludes_previous_outputs(self):
         existing = self.folder / "Show.S01E01.synced.srt"

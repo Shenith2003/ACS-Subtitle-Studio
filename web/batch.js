@@ -137,7 +137,7 @@ const Batch = (() => {
     hint.textContent = !hasFile ? row.reason || "Select a subtitle file" :
       row.candidates.length > 1 ? row.candidates.length + " possible matches" : "";
     hint.hidden = !hint.textContent;
-    const key = [state, duplicate, item?.saved, item?.error, item?.sync?.offset, record?.id].join("|");
+    const key = [state, duplicate, item?.saved, item?.error, item?.sync?.offset, item?.languages, item?.languageReview, record?.id].join("|");
     if (status.dataset.key !== key) {
       status.dataset.key = key;
       status.replaceChildren(element("strong", duplicate ? "SRT used twice" : names[state]));
@@ -149,7 +149,10 @@ const Batch = (() => {
             (sync.applied ? (sync.offset > 0 ? "+" : "") + (sync.offset / 1000).toFixed(3) + "s" : "Already in sync")
               + " · " + sync.confidence + " confidence";
           status.append(element("small", details));
-          if (sync.review) status.append(element("small", sync.review + " cues to review"));
+          if (sync.review) status.append(element("small", timingReview(sync.review)));
+          if (record.language === "multi") {
+            status.append(element("small", languageSummary(item, record.method)));
+          }
           if (item.skippedEmpty) status.append(element("small", "Empty blocks skipped: " + item.skippedEmpty));
           if (item.saved) {
             const file = element("small", item.saved.split(/[\\/]/).pop(), "batch-output");
@@ -177,7 +180,7 @@ const Batch = (() => {
     $("batch-open").disabled = pending || (busy && !running);
     $("batch-back").disabled = pending;
     for (const input of $("batch-form").elements) input.disabled = locked;
-    model.disabled = language.disabled = locked || method.value === "audio";
+    updateSpeechControls(locked, method.value, "batch-");
     start.hidden = running;
     $("batch-progress").hidden = cancel.hidden = !running;
     cancel.disabled = pending || record?.stage === "Cancelling";
@@ -262,6 +265,7 @@ const Batch = (() => {
   folder.addEventListener("input", refresh);
   srtFolder.addEventListener("input", refresh);
   method.addEventListener("change", refresh);
+  language.addEventListener("change", refresh);
   $("batch-form").addEventListener("submit", event => {
     event.preventDefault();
     request(async () => restore(await api("batch-scan", {folder: folder.value.trim(), srtFolder: srtFolder.value.trim()})));
@@ -271,7 +275,8 @@ const Batch = (() => {
     refresh();
   });
   start.addEventListener("click", () => request(() => startBatch({
-    planId: plan.id, pairs: selectedPairs(), method: method.value, model: model.value, language: language.value
+    planId: plan.id, pairs: selectedPairs(), method: method.value, model: model.value,
+    language: method.value === "audio" ? "auto" : language.value
   })));
   cancel.addEventListener("click", () => request(() => api("cancel", {})));
 

@@ -14,12 +14,22 @@ Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffp
 
 ## Video එකෙන් Sinhala SRT එකක් හදන්න
 
-1. **Generate Sinhala** tab එකේ **Source language** එක **Auto detect** තියාගන්න, නැත්නම් වීඩියෝවේ භාෂාව තෝරන්න.
+1. **Generate Sinhala** tab එකේ **Source language** යටතේ **Auto detect**, **Multi-Language Auto Detect** හෝ දන්නා භාෂාව තෝරන්න.
 2. **Sinhala translation** එකට **Compact** හෝ **Detailed** තෝරන්න. 8 GB RAM PC එකකට **Compact** එකෙන් පටන් ගන්න. **Detailed** model එකේ පළමු download එක 3 GB පමණයි. Sample test එකේ ඒ mode එකට 5 GB පමණ RAM අවශ්‍ය වුණා. **Generate Sinhala SRT** ඔබද්දී app එක කතා කරන වචනවල timestamps එකෙන් cues හදලා Sinhala dialogue එක පරිවර්තනය කරනවා.
 3. **Save generated SRT beside the video** තෝරා තිබුණොත් result එක video folder එකටම UTF‑8 SRT එකක් ලෙස save වෙනවා. මුලින් video එකේ basename එක යොදාගන්නවා. ඒ නම දැනට භාවිතයේ නම් .si.srt suffix එක යොදාගන්නවා.
 4. List එකේ cue එක click කරලා text වෙනස් කර **Apply text** ඔබන්න. **Save SRT** එකෙන් reviewed version එක save කරන්න.
 
 පැහැදිලි dialogue වලින් හොඳම ප්‍රතිඵල ලැබෙනවා. එකවර කතා කරන හඬවල්, background music සහ එකම audio track එක ඇතුළේ භාෂා මාරුවීම් නිසා timing සහ වචන නැවත බලන්න වෙන්න පුළුවන්. App එක Sinhala text ගැන සැක තියෙන cues වලට ◇ සලකුණක් දානවා. Publish කිරීමට පෙර පරිවර්තනය හා නම් කියවලා බලන්න.
+
+## එකම audio track එකේ භාෂා මාරු වෙන විට
+
+**Source language → Multi-Language Auto Detect** තෝරන්න. උදාහරණයක් විදිහට එක චරිතයක් English වලින් කතා කරලා තවත් කෙනෙක් Spanish වලින් උත්තර දෙනවා නම් දෙබස් දෙක වෙන වෙනම හඳුනාගන්නවා. විරාම අනුව කතාව වෙන් කරන නිසා සාමාන්‍ය **Auto detect** එකට වඩා කාලය ගත වෙනවා. ඉතා කෙටි උත්තර, එකම වාක්‍යය ඇතුළේ භාෂාව මාරු වීම සහ එකවර කතා කරන හඬවල් මඟ හැරෙන්න පුළුවන්.
+
+- **Generate Sinhala** එකේ තෝරාගත් track එක පුරාම දෙබස් හඳුනාගෙන Sinhala වලට පරිවර්තනය කරනවා. Sinhala කියලා හඳුනාගත් කොටස් කෙළින්ම යොදාගන්නවා. **Compact** එකේදී එක් වරකට එක translation model එකක් පමණක් භාවිත කරනවා. වෙනත් භාෂා සඳහා මුල් වතාවේදී 500 MB පමණ අමතර download එකක් අවශ්‍ය වෙන්න පුළුවන්.
+- **Auto Sync** සහ **Batch Sync** වලදී දැනට තියෙන Sinhala SRT එකේ වචන එලෙසම තියාගෙන timing හදනවා. **Dialogue anchors** දිගු වීඩියෝවල තෝරාගත් කොටස් පමණක් පරීක්ෂා කරනවා. මුළු වීඩියෝවේම භාෂා පරීක්ෂා කරන්න **Match every cue** තෝරන්න. **Speech timing only** එකේදී භාෂා හඳුනාගැනීම අක්‍රියයි.
+- **Batch Sync** එකේ **Source language** වෙනම තෝරන්න. එක් එක් episode එකේ default audio track එක වෙන වෙනම පරීක්ෂා කරනවා. ප්‍රතිඵල ලැයිස්තුවේ හඳුනාගත් භාෂා පෙන්වනවා. **Open in editor** එකෙන් අදාළ පේළි බලන්න.
+
+Cue එක ළඟ **EN**, **ES** වගේ සලකුණට mouse එක ගෙන ගියොත් හඳුනාගත් භාෂාව සහ විශ්වාස මට්ටම පෙනෙනවා. **?** ඇති තැන් අහලා බලන්න. භාෂාව නිවැරදිව හඳුනාගත්තත් පරිවර්තනයේ වැරදි තියෙන්න පුළුවන්. Sync කරද්දී කතාවට ගළපන්න බැරි පේළිවල භාෂාව හිස්ව තබනවා. මේ සලකුණු editor එකේ පමණක් පෙනෙනවා. Save කරන SRT එකට ඒවා ඇතුළත් වෙන්නේ නැහැ.
 
 ## දැනට තියෙන SRT එකක් Auto Sync කරන්න
 

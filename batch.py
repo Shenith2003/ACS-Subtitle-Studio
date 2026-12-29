@@ -211,5 +211,7 @@ class BatchJob:
         uncertain = summary["confidence"] == "Review"
         saved = None if uncertain else save_synced(video, payload["cues"])
         with self.lock:
-            item.update(status="review" if uncertain or summary.get("review") else "done",
+            if self.language == "multi":
+                item.update(languages=payload.get("languages", []), languageReview=payload.get("languageReview", 0))
+            item.update(status="review" if uncertain or summary.get("review") or item.get("languageReview") else "done",
                         saved=saved, sync=summary)

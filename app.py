@@ -109,7 +109,13 @@ class Job:
 
     def snapshot(self):
         with self.lock:
-            return {"id": self.id, "action": self.action, "status": self.status, "stage": self.stage, "percent": self.percent, "error": self.error}
+            state = {"id": self.id, "action": self.action, "status": self.status, "stage": self.stage, "percent": self.percent, "error": self.error}
+            if self.action != "preview":
+                state.update(track=self.config.get("track"), language=self.config.get("language", "auto"), model=self.config.get("model", "small"),
+                             translationMode=self.config.get("translationMode", "compact"))
+            if self.action == "sync":
+                state["method"] = "audio" if self.config["speedOnly"] else "precise" if self.config["precise"] else "samples"
+            return state
 
     def report(self, stage, percent=None):
         with self.lock:
@@ -274,6 +280,8 @@ class Studio:
             result = json.loads(batch.results[row].read_text(encoding="utf-8"))
             name = Path(item["saved"] or batch.plan.subtitles[item["subtitle"]]).name
             return {"video": self.open(str(batch.plan.videos[row])), "name": name,
+                    "language": batch.language, "method": batch.method, "model": batch.model,
+                    "languages": result.get("languages", []), "languageReview": result.get("languageReview", 0),
                     "cues": result["cues"], "sync": result["sync"]}
 
     def open(self, raw_path):
@@ -313,7 +321,7 @@ class Studio:
             self._require_idle()
             model = data.get("model", "small")
             language = data.get("language", "auto")
-            if model not in ("base", "small") or not isinstance(language, str) or not re.fullmatch(r"auto|[a-z]{2,3}", language):
+            if model not in ("base", "small") or not isinstance(language, str) or not re.fullmatch(r"auto|multi|[a-z]{2,3}", language):
                 raise ValueError("Choose a speech model and a source language.")
             action = data.get("action")
             if action == "batch":

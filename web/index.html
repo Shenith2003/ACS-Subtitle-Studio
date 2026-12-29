@@ -124,8 +124,9 @@
         <label class="field">Audio track<select id="audio-track" disabled><option>Open a video</option></select></label>
         <div class="field-grid">
           <label class="field">Source language
-            <select id="language">
+            <select id="language" aria-describedby="language-detail">
               <option value="auto">Auto detect</option>
+              <option value="multi">Multi-Language Auto Detect</option>
               <option value="en">English</option><option value="si">Sinhala</option>
               <option value="ta">Tamil</option><option value="hi">Hindi</option>
               <option value="te">Telugu</option><option value="ml">Malayalam</option>
@@ -149,6 +150,7 @@
             </select>
           </label>
         </div>
+        <p id="language-detail" class="muted" hidden></p>
         <div id="generate-options">
           <label class="field">Sinhala translation
             <select id="translation-mode">
@@ -242,9 +244,10 @@
       </div>
       <div class="batch-settings">
         <label class="field">Matching method<select id="batch-method"></select></label>
-        <label class="field">Source language<select id="batch-language"></select></label>
+        <label class="field">Source language<select id="batch-language" aria-describedby="batch-language-detail"></select></label>
         <label class="field">Speech model<select id="batch-model"></select></label>
         <p class="muted">Includes subfolders. Uses each video’s default audio track.</p>
+        <p id="batch-language-detail" class="muted" hidden></p>
       </div>
     </form>
     <p class="result error" id="batch-error" role="alert" hidden></p>

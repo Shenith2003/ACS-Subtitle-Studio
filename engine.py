@@ -164,27 +164,73 @@ def collapsed_speech(segment):
     )
 
 
-def recognize(path, length, windows, settings, translate_unsupported=False):
+def speech_regions(spans, windows, length):
+    """Isolate each utterance without splitting it at file-reading boundaries."""
+    def merge(intervals):
+        merged = []
+        for start, end in intervals:
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+            else:
+                merged.append((start, end))
+        return merged
+
+    regions = []
+    speech = merge(spans)
+    for left, right in merge(windows):
+        for index, (start, end) in enumerate(speech):
+            if start >= right:
+                break
+            if end <= left:
+                continue
+            # Share silent gaps between neighbours. A different speaker's
+            # language in the padding can dominate a short answer.
+            before = (speech[index - 1][1] + start) // 2 if index else 0
+            after = (end + speech[index + 1][0]) // 2 if index + 1 < len(speech) else length
+            start, end = max(start, left), min(end, right)
+            count = (end - start + 11_999) // 12_000
+            first = max(left, before, start - 180)
+            last = min(right, after, end + 180)
+            for part in range(count):
+                begin = start + (end - start) * part // count
+                finish = start + (end - start) * (part + 1) // count
+                regions.append((begin, finish, max(first, begin - 180), min(last, finish + 180)))
+    return regions
+
+
+def recognize(path, length, windows, settings, translate_unsupported=False, spans=None):
     from faster_whisper import WhisperModel
 
+    multi = settings["language"] == "multi"
+    if multi:
+        regions = speech_regions(spans if spans is not None else voice_spans(path, length), windows, length)
+        if not regions:
+            return [], []
+    else:
+        regions = [(start, end, max(0, start - 2_000), min(length, end + 2_000)) for start, end in windows]
     path_to_model = model_files(settings["model"], settings["modelCache"])
     emit("progress", stage="Loading speech recognition model", percent=None)
     model = WhisperModel(str(path_to_model), device="cpu", compute_type="int8", cpu_threads=CPU_THREADS, num_workers=1, local_files_only=True)
     output = []
     heard = Counter()
-    total = sum(finish - begin for begin, finish in windows)
+    total = sum(finish - begin for begin, finish, _, _ in regions)
     completed = 0
-    selected_language = None if settings["language"] == "auto" else settings["language"]
+    selected_language = None if settings["language"] in ("auto", "multi") else settings["language"]
     try:
         with wave.open(str(path), "rb") as reader:
-            for begin, finish in windows:
-                padded = max(0, begin - 2_000)
-                padded_end = min(length, finish + 2_000)
+            for index, (begin, finish, padded, padded_end) in enumerate(regions):
+                # Whisper often starts the first word at zero in a slice.
+                # Keep it, but don't count padding as speech or duplicate
+                # words where two parts of continuous dialogue overlap.
+                left = padded if multi and (not index or regions[index - 1][1] < begin) else begin
+                right = padded_end if multi and (index + 1 == len(regions) or regions[index + 1][0] > finish) else finish
                 audio = audio_slice(reader, padded, padded_end)
-                options = dict(language=selected_language, beam_size=4, word_timestamps=True, vad_filter=True, vad_parameters={"min_silence_duration_ms": 550, "speech_pad_ms": 200}, condition_on_previous_text=False, hallucination_silence_threshold=2.0)
+                options = dict(language=selected_language, beam_size=4, word_timestamps=True, vad_filter=not multi,
+                               condition_on_previous_text=False, hallucination_silence_threshold=2.0)
+                if not multi:
+                    options["vad_parameters"] = {"min_silence_duration_ms": 550, "speech_pad_ms": 200}
                 transcript, info = model.transcribe(audio, **options)
                 language = translation_language(info.language)
-                heard[info.language] += finish - begin
                 if translate_unsupported and language not in M2M_LANGUAGES:
                     options["language"] = info.language
                     transcript, _ = model.transcribe(audio, task="translate", **options)
@@ -197,18 +243,28 @@ def recognize(path, length, windows, settings, translate_unsupported=False):
                         for word in segment.words:
                             start = round(word.start * 1000 + padded)
                             end = min(length, round(word.end * 1000 + padded))
-                            if begin <= (start + end) / 2 < finish and word.word.strip():
+                            if left <= (start + end) / 2 < right and word.word.strip():
                                 if words and start < words[-1][1] - 120 and word.word.strip() == words[-1][2].strip():
                                     continue
                                 words.append((start, max(start + 20, end), word.word))
                     elif segment.text.strip():
                         start = round(segment.start * 1000 + padded)
                         end = min(length, round(segment.end * 1000 + padded))
-                        if begin <= (start + end) / 2 < finish:
+                        if left <= (start + end) / 2 < right:
                             words.append((start, max(start + 20, end), segment.text))
                     inspected = min(finish - begin, max(0, round(segment.end * 1000 + padded) - begin))
                     emit("progress", stage=f"Recognizing dialogue ({info.language.upper()})", percent=min(99, round((completed + inspected) * 100 / total)))
-                output.extend(join_words(words, language))
+                lines = join_words(words, language)
+                if lines:
+                    heard[info.language] += finish - begin
+                if multi:
+                    probability = float(info.language_probability)
+                    for line in lines:
+                        line["start"] = max(begin, line["start"])
+                        line["end"] = min(padded_end, max(line["start"] + 100, line["end"]))
+                        line.update(detectedLanguage=info.language, languageProbability=probability,
+                                    languageReview=probability < 0.65 or finish - begin < 900)
+                output.extend(lines)
                 completed += finish - begin
                 emit("progress", stage="Recognizing dialogue", percent=round(completed * 100 / total))
     finally:
@@ -253,28 +309,29 @@ def to_sinhala(source, settings):
         tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(folder / tokenizer_name))
         return translator, tokenizer
 
-    languages = {cue["language"] for cue in source}
     detailed = settings.get("translationMode") == "detailed"
     groups = {}
-    if detailed and languages - {"si"}:
-        groups["madlad"] = load(model_files("madlad", settings["modelCache"]), "spiece.model")
-    elif not detailed:
-        if "en" in languages:
-            groups["hplt"] = load(english_model(settings["modelCache"]), "model.en-si.spm")
-        if languages - {"en", "si"}:
-            groups["m2m"] = load(model_files("translation", settings["modelCache"]), "sentencepiece.bpe.model")
-    output = []
-    for index in range(0, len(source), 12):
-        batch = source[index:index + 12]
-        translations = {position: cue["text"] for position, cue in enumerate(batch) if cue["language"] == "si"}
-        uncertain = set()
-        for backend, (translator, tokenizer) in groups.items():
-            group = [
-                (position, cue) for position, cue in enumerate(batch)
-                if cue["language"] != "si" and (backend == "madlad" or (cue["language"] == "en") == (backend == "hplt"))
-            ]
-            if not group:
-                continue
+    translations = {}
+    uncertain = set()
+    for position, cue in enumerate(source):
+        if cue["language"] == "si":
+            translations[position] = cue["text"]
+            continue
+        backend = "madlad" if detailed else "hplt" if cue["language"] == "en" else "m2m"
+        groups.setdefault(backend, []).append((position, cue))
+
+    # Keep just one translation model resident. Original positions preserve
+    # the dialogue order even when speakers alternate between languages.
+    cache = settings["modelCache"]
+    for backend, entries in groups.items():
+        if backend == "madlad":
+            translator, tokenizer = load(model_files("madlad", cache), "spiece.model")
+        elif backend == "hplt":
+            translator, tokenizer = load(english_model(cache), "model.en-si.spm")
+        else:
+            translator, tokenizer = load(model_files("translation", cache), "sentencepiece.bpe.model")
+        for index in range(0, len(entries), 12):
+            group = entries[index:index + 12]
             # A leading subtitle dash gives HPLT dialogue context without
             # merging speakers or losing the mapping to Whisper timestamps.
             prompted = {position for position, cue in group if backend == "hplt" and cue["text"][:1].isalpha()}
@@ -283,6 +340,7 @@ def to_sinhala(source, settings):
             if backend == "m2m":
                 encoded = [[f"__{cue['language']}__", *tokens, "</s>"] for tokens, (_, cue) in zip(encoded, group)]
                 options["target_prefix"] = [["__si__"]] * len(encoded)
+                options["return_scores"] = True
             elif backend == "madlad":
                 encoded = [tokenizer.encode("<2si> " + cue["text"], out_type=str) + ["</s>"] for _, cue in group]
                 options["beam_size"] = 2
@@ -294,21 +352,26 @@ def to_sinhala(source, settings):
                 if position in prompted:
                     translated = re.sub(r"^[-–—]\s*", "", translated)
                 # Length-normalized scores are a review hint, not a guarantee.
-                if backend == "hplt" and result.scores[0] < -1.0:
+                if ((backend == "hplt" and result.scores[0] < -1.0)
+                        or (backend == "m2m" and result.scores[0] < -0.85)):
                     uncertain.add(position)
                 if cue["language"] == "en" and re.search(r"\bplease\b", cue["text"], re.IGNORECASE):
                     translated = ROUGH_WORD.sub(lambda match: POLITE_IMPERATIVES[match[0]], translated)
                 translations[position] = translated
-        for position, cue in enumerate(batch):
-            translated = translations[position]
-            has_sinhala = any("\u0d80" <= letter <= "\u0dff" for letter in translated)
-            source_is_text = any(letter.isalpha() for letter in cue["text"])
-            text = subtitle_lines(translated or cue["text"])
-            tokens = re.findall(r"[\w\u0d80-\u0dff]+", translated)
-            repeated = any(len(token) >= 3 and count >= 3 and count * 2 >= len(tokens) for token, count in Counter(tokens).items())
-            review = position in uncertain or not translated or (source_is_text and not has_sinhala) or "\ufffd" in translated or "<unk>" in translated or "⁇" in translated or repeated
-            output.append({**cue, "text": text, "source": cue["text"], "review": review})
-        emit("progress", stage="Translating dialogue to Sinhala", percent=round(len(output) * 100 / len(source)))
+            emit("progress", stage="Translating dialogue to Sinhala", percent=round(len(translations) * 100 / len(source)))
+        del translator, tokenizer
+        gc.collect()
+
+    output = []
+    for position, cue in enumerate(source):
+        translated = translations[position]
+        has_sinhala = any("\u0d80" <= letter <= "\u0dff" for letter in translated)
+        source_is_text = any(letter.isalpha() for letter in cue["text"])
+        text = subtitle_lines(translated or cue["text"])
+        tokens = re.findall(r"[\w\u0d80-\u0dff]+", translated)
+        repeated = any(len(token) >= 3 and count >= 3 and count * 2 >= len(tokens) for token, count in Counter(tokens).items())
+        review = position in uncertain or not translated or (source_is_text and not has_sinhala) or "\ufffd" in translated or "<unk>" in translated or "⁇" in translated or repeated
+        output.append({**cue, "text": text, "source": cue["text"], "review": review})
     return output
 
 
@@ -366,7 +429,8 @@ def candidates_from(lines):
     for current, upcoming in zip(lines, lines[1:]):
         # An SRT cue can contain two sentences separated by a short pause.
         # Keep the individual candidates as well as the combined dialogue.
-        if current["language"] == upcoming["language"] and upcoming["start"] - current["end"] <= 1_200 and upcoming["end"] - current["start"] <= 8_500:
+        same_language = current.get("detectedLanguage", current["language"]) == upcoming.get("detectedLanguage", upcoming["language"])
+        if same_language and upcoming["start"] - current["end"] <= 1_200 and upcoming["end"] - current["start"] <= 8_500:
             candidates.append({**current, "end": upcoming["end"], "text": current["text"] + " " + upcoming["text"]})
     return sorted(candidates, key=lambda cue: cue["start"])
 
@@ -397,6 +461,33 @@ def clean_timeline(cues, duration):
     return output
 
 
+def label_dialogue(cues, lines):
+    """Label only overlapping speech after sync. Sampled gaps stay unlabelled."""
+    first = 0
+    for cue in sorted(cues, key=lambda row: row["start"]):
+        while first < len(lines) and lines[first]["end"] <= cue["start"]:
+            first += 1
+        durations = Counter()
+        scores = Counter()
+        uncertain = False
+        for index in range(first, len(lines)):
+            line = lines[index]
+            if line["start"] >= cue["end"]:
+                break
+            overlap = min(cue["end"], line["end"]) - max(cue["start"], line["start"])
+            shorter = min(cue["end"] - cue["start"], line["end"] - line["start"])
+            if overlap <= 0 or overlap * 4 < shorter:
+                continue
+            language = line["detectedLanguage"]
+            durations[language] += overlap
+            scores[language] += overlap * line["languageProbability"]
+            uncertain |= line["languageReview"]
+        if durations:
+            language, duration = durations.most_common(1)[0]
+            cue.update(detectedLanguage=language, languageProbability=scores[language] / duration,
+                       languageReview=uncertain or len(durations) > 1)
+
+
 def run(settings):
     action = settings["action"]
     video = Path(settings["video"])
@@ -414,15 +505,19 @@ def run(settings):
     if length < 250:
         raise ValueError("The selected track is too short to analyze.")
 
+    multi = settings["language"] == "multi"
     if action == "generate":
         windows = sampled_windows([], {}, length, True)
-        source, languages = recognize(audio, length, windows, settings, translate_unsupported=settings.get("translationMode") != "detailed")
+        spans = voice_spans(audio, length) if multi else None
+        source, languages = recognize(audio, length, windows, settings, translate_unsupported=settings.get("translationMode") != "detailed", spans=spans)
         timeline = clean_timeline(source, length)
         if not timeline:
             raise ValueError("No dialogue was recognized in the selected audio track.")
-        extend_speech_ends(timeline, voice_spans(audio, length))
+        extend_speech_ends(timeline, spans if multi else voice_spans(audio, length))
         cues = to_sinhala(timeline, settings)
-        result = {"cues": cues, "languages": languages, "review": sum(cue["review"] for cue in cues)}
+        result = {"cues": cues, "languages": languages,
+                  "languageReview": sum(cue.get("languageReview", False) for cue in cues),
+                  "review": sum(cue["review"] or cue.get("languageReview", False) for cue in cues)}
         if settings["autosave"]:
             try:
                 result["saved"] = save_generated(video, cues)
@@ -432,7 +527,11 @@ def run(settings):
 
     from alignment import adjust_cues, dialogue_matches, estimate_audio
 
-    cues = settings["cues"]
+    # A retry can use a different track, sampled range, or matching method.
+    # Only show detections supported by the current audio.
+    detection_fields = {"detectedLanguage", "languageProbability", "languageReview"}
+    cues = [{key: value for key, value in cue.items() if key not in detection_fields}
+            for cue in settings["cues"]]
     spans = voice_spans(audio, length)
     timing = estimate_audio(cues, spans, length)
     if settings["speedOnly"] or not spans:
@@ -440,7 +539,7 @@ def run(settings):
     windows = sampled_windows(cues, timing, length, settings["precise"])
     if not windows:
         return adjusted_result(cues, timing)
-    recognized, languages = recognize(audio, length, windows, settings)
+    recognized, languages = recognize(audio, length, windows, settings, spans=spans)
     if settings["precise"]:
         extend_speech_ends(recognized, spans)
     candidates = candidates_from(recognized)
@@ -449,7 +548,10 @@ def run(settings):
     vectors = sentence_vectors([cue["text"] for cue in cues] + [cue["text"] for cue in candidates], settings)
     matches = dialogue_matches(cues, candidates, vectors, timing)
     adjusted, summary = adjust_cues(cues, timing, matches, precise=settings["precise"])
-    return {"cues": adjusted, "sync": summary, "languages": languages}
+    if multi and summary["confidence"] != "Review":
+        label_dialogue(adjusted, recognized)
+    return {"cues": adjusted, "sync": summary, "languages": languages,
+            "languageReview": sum(cue.get("languageReview", False) for cue in adjusted)}
 
 
 def adjusted_result(cues, timing):
