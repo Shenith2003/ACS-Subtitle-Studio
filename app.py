@@ -28,6 +28,7 @@ ASSETS = {
     "editor.js": ("editor.js", "application/javascript; charset=utf-8"),
     "batch.js": ("batch.js", "application/javascript; charset=utf-8"),
     "studio.svg": ("studio.svg", "image/svg+xml"),
+    "dusk.png": ("dusk.png", "image/png"),
 }
 VIDEO_MIME = {".mkv": "video/x-matroska", ".m4v": "video/mp4", ".m2ts": "video/mp2t"}
 

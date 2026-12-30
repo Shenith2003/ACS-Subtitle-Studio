@@ -5,6 +5,8 @@ const video = $("video");
 const nudgeButtons = [...document.querySelectorAll("[data-shift]")];
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 const cueList = $("cue-list");
+const emptyCues = $("cue-empty");
+const openSrt = $("open-empty-srt");
 let media = null;
 let cues = [];
 let activeTimeline = [];
@@ -111,6 +113,8 @@ function updateControls() {
   const cueSelected = selected !== null;
   $("open-video").disabled = busy || dialogBusy;
   $("open-empty").disabled = busy || dialogBusy;
+  $("paste-path").disabled = $("change-path").disabled = busy || dialogBusy;
+  openSrt.disabled = busy || dialogBusy;
   $("srt-file").disabled = busy;
   $("srt-label").classList.toggle("disabled", busy);
   $("audio-track").disabled = busy || !media || !media.tracks.length;
@@ -160,7 +164,7 @@ function setMode(nextMode) {
   }
   $("generate-options").hidden = mode !== "generate";
   $("sync-options").hidden = mode !== "sync";
-  $("run").textContent = mode === "generate" ? "Generate Sinhala SRT" : "Check and sync SRT";
+  $("run-label").textContent = mode === "generate" ? "Generate Sinhala SRT" : "Check and sync SRT";
   $("job-result").hidden = true;
   updateControls();
 }
@@ -169,6 +173,7 @@ function setPlaybackSource(url, position = 0) {
   video.pause();
   pendingSeek = position;
   $("video-empty").hidden = true;
+  $("change-path").hidden = false;
   $("video-error").hidden = true;
   video.src = url;
   video.load();
@@ -292,6 +297,9 @@ function drawCues() {
     const time = document.createElement("span");
     time.className = "cue-time";
     time.textContent = clock(cue.start);
+    const end = document.createElement("span");
+    end.className = "cue-time cue-end";
+    end.textContent = clock(cue.end);
     const text = document.createElement("span");
     text.className = "cue-text-value";
     if (cue.detectedLanguage) text.append(languageBadge(cue));
@@ -304,16 +312,18 @@ function drawCues() {
       text.append(mark);
     }
     text.append(document.createTextNode(dialogue));
-    button.append(number, time, text);
+    button.append(number, time, end, text);
     button.addEventListener("click", () => chooseCue(cue.id));
     button.addEventListener("dblclick", () => seekTo(cue.start / 1000));
     rows.set(cue.id, button);
     fragment.append(button);
   }
-  if (!rows.size) {
+  if (!cues.length) {
+    fragment.append(emptyCues);
+  } else if (!rows.size) {
     const empty = document.createElement("p");
     empty.className = "empty-text";
-    empty.textContent = cues.length ? "No cues match this search." : "Open an SRT or generate Sinhala subtitles from a video.";
+    empty.textContent = "No cues match this search.";
     fragment.append(empty);
   }
   cueList.replaceChildren(fragment);
@@ -386,6 +396,7 @@ function drawPlayer() {
   const current = video.currentTime || 0;
   const all = duration();
   if (!$("seek").matches(":active")) $("seek").value = current;
+  $("played").value = all ? current / all : 0;
   const label = $("time");
   const full = clock(current * 1000);
   const end = clock(all * 1000, false);
@@ -713,10 +724,20 @@ function maybeAutoSync() {
 
 $("open-video").addEventListener("click", () => openVideo());
 $("open-empty").addEventListener("click", () => openVideo());
+openSrt.addEventListener("click", () => $("srt-file").click());
+for (const id of ["paste-path", "change-path"]) {
+  $(id).addEventListener("click", () => {
+    $("path-dialog").showModal();
+    $("video-path").select();
+  });
+}
+$("path-close").addEventListener("click", () => $("path-dialog").close());
 $("path-form").addEventListener("submit", event => {
   event.preventDefault();
   const path = $("video-path").value.trim();
-  if (path) openVideo(path);
+  if (!path) return;
+  $("path-dialog").close();
+  openVideo(path);
 });
 $("srt-file").addEventListener("change", async event => {
   const file = event.target.files[0];
@@ -779,7 +800,22 @@ $("play").addEventListener("click", playback);
 $("back").addEventListener("click", () => seekTo(video.currentTime - 5));
 $("forward").addEventListener("click", () => seekTo(video.currentTime + 5));
 $("seek").addEventListener("input", () => seekTo(Number($("seek").value)));
-$("volume").addEventListener("input", () => video.volume = Number($("volume").value));
+$("volume").addEventListener("input", () => {
+  video.volume = Number($("volume").value);
+  video.muted = false;
+});
+$("mute").addEventListener("click", () => {
+  if (!video.volume) {
+    video.volume = 1;
+    video.muted = false;
+  } else video.muted = !video.muted;
+});
+video.addEventListener("volumechange", () => {
+  const quiet = video.muted || !video.volume;
+  $("volume").value = quiet ? 0 : video.volume;
+  $("mute").title = quiet ? "Unmute" : "Mute";
+  $("mute").setAttribute("aria-label", $("mute").title);
+});
 $("fullscreen").addEventListener("click", async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -797,12 +833,10 @@ video.addEventListener("loadedmetadata", () => {
 });
 for (const name of ["seeked", "timeupdate", "durationchange"]) video.addEventListener(name, drawPlayer);
 video.addEventListener("play", () => {
-  $("play").textContent = "Ⅱ";
   $("play").setAttribute("aria-label", "Pause");
   if (frame === null) frame = requestAnimationFrame(animate);
 });
 for (const name of ["pause", "ended"]) video.addEventListener(name, () => {
-  $("play").textContent = "▶";
   $("play").setAttribute("aria-label", "Play");
 });
 video.addEventListener("error", () => {
@@ -811,7 +845,7 @@ video.addEventListener("error", () => {
   updateControls();
 });
 document.addEventListener("keydown", event => {
-  if ($("editor-view").hidden) return;
+  if ($("editor-view").hidden || $("path-dialog").open) return;
   if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
   if (event.code === "Space" && !event.target.closest("button, summary")) playback();
   else if (event.code === "ArrowLeft") seekTo(video.currentTime - 5);

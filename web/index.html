@@ -10,27 +10,52 @@
   <script src="batch.js" defer></script>
 </head>
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="ic-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M3 17V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v1M3 19l2.7-7.7A2 2 0 0 1 7.6 10H21a1 1 0 0 1 1 1.3l-2.3 7A2.5 2.5 0 0 1 17.3 20H4a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="ic-srt" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v7h7M8 13h8m-8 4h5"/></symbol>
+    <symbol id="ic-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+    <symbol id="ic-exit" viewBox="0 0 24 24"><path d="M12 2v9M6.2 5.8A9 9 0 1 0 17.8 5.8"/></symbol>
+    <symbol id="ic-video" viewBox="0 0 24 24"><path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5ZM10 9l5 3-5 3z"/></symbol>
+    <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.6.6l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.6-.6l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></symbol>
+    <symbol id="ic-expand" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4"/></symbol>
+    <symbol id="ic-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 8.5a5 5 0 0 1 0 7m3.1-10a9.5 9.5 0 0 1 0 13"/></symbol>
+    <symbol id="ic-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><path d="M6 4.9c0-1.2 1.1-1.8 2-1.2l12 7.1q1.8 1.2 0 2.4L8 20.3c-.9.6-2 0-2-1.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ic-back" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 0 3-5L3 8m0-5v5h5M14 8.7h-3.6L10 12h2.1a2.1 2.1 0 1 1-1.8 3.3"/></symbol>
+    <symbol id="ic-forward" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 1-3-5l3 3m0-5v5h-5M14 8.7h-3.6L10 12h2.1a2.1 2.1 0 1 1-1.8 3.3"/></symbol>
+    <symbol id="ic-captions" viewBox="0 0 24 24"><path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5ZM6 12h2m4 0h6M6 16h7m3 0h2"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><path d="M18.5 10.5a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2.4 5.6 5.4 5.4"/></symbol>
+    <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-5 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24"><path d="M10 4c1.6 6.4 2.6 7.4 9 9-6.4 1.6-7.4 2.6-9 9-1.6-6.4-2.6-7.4-9-9 6.4-1.6 7.4-2.6 9-9ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="ic-sync" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 15-4l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 4l-3-3m0 6v-6h6"/></symbol>
+    <symbol id="ic-time" viewBox="0 0 24 24"><path d="M21 13.5a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 1.5h4M12 9v5l3 2m3-9 2-2"/></symbol>
+    <symbol id="ic-undo" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11l4-4a8 8 0 1 1 1 12"/></symbol>
+    <symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="ic-wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></symbol>
+    <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M5 21V4m0 0c5-5 8 4 15 0v10c-7 4-10-5-15 0"/></symbol>
+    <symbol id="ic-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="ic-languages" viewBox="0 0 24 24"><path d="M2 5h12M8 2v3m4 0c-1.2 5.5-4.5 9.5-10 12m3-9c1 2.2 3 4.6 5.6 6M12 21l5-12 5 12m-8-4h6"/></symbol>
+    <symbol id="ic-chip" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+    <symbol id="ic-keyboard" viewBox="0 0 24 24"><path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></symbol>
+  </svg>
   <header class="app-bar">
     <div class="brand">
-      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <img class="brand-icon" src="studio.svg" width="38" height="38" alt="">
       <h1>ACS Subtitle Studio</h1>
       <span class="local"><span></span> Local</span>
     </div>
     <div class="header-actions">
       <div class="editor-actions" id="editor-actions">
-        <button id="batch-open" aria-controls="batch-view" disabled>
-          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-            <path d="m2 6 8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/>
-          </svg>
-          Batch Sync
-        </button>
-        <button id="open-video">Open video</button>
-        <label class="button" id="srt-label" for="srt-file">Open SRT</label>
+        <button id="batch-open" aria-controls="batch-view" disabled><svg class="icon" aria-hidden="true"><use href="#ic-layers"/></svg>Batch Sync</button>
+        <button id="open-video"><svg class="icon" aria-hidden="true"><use href="#ic-folder"/></svg>Open video</button>
+        <label class="button" id="srt-label" for="srt-file"><svg class="icon" aria-hidden="true"><use href="#ic-srt"/></svg>Open SRT</label>
         <input id="srt-file" class="visually-hidden" type="file" accept=".srt,application/x-subrip">
-        <button id="save" class="primary" disabled>Save SRT</button>
+        <button id="save" class="primary" disabled><svg class="icon" aria-hidden="true"><use href="#ic-save"/></svg>Save SRT</button>
       </div>
-      <button id="batch-back" aria-controls="editor-view" hidden>← Back to editor</button>
-      <button id="exit" class="exit" title="Stop the local studio">Exit</button>
+      <button id="batch-back" aria-controls="editor-view" hidden><svg class="icon" aria-hidden="true"><use href="#ic-arrow"/></svg>Back to editor</button>
+      <button id="exit" class="exit" title="Stop the local studio" aria-label="Exit"><svg class="icon" aria-hidden="true"><use href="#ic-exit"/></svg><span>Exit</span></button>
     </div>
   </header>
 
@@ -39,18 +64,24 @@
       <section class="player card" id="player" aria-label="Video preview">
         <div class="player-heading">
           <div class="media-name">
-            <span class="file-dot" aria-hidden="true"></span>
+            <svg class="icon" aria-hidden="true"><use href="#ic-video"/></svg>
             <span id="video-name">Video preview</span>
           </div>
-          <button id="preview" class="subtle" disabled>Compatible preview</button>
+          <button id="preview" class="subtle" disabled><svg class="icon" aria-hidden="true"><use href="#ic-sync"/></svg>Compatible preview</button>
         </div>
 
         <div class="screen" id="screen">
           <video id="video" playsinline preload="metadata" aria-label="Local video"></video>
           <div id="video-empty" class="video-empty">
-            <span class="play-emblem" aria-hidden="true">▶</span>
-            <p>Open a movie or episode</p>
-            <button id="open-empty">Choose video</button>
+            <div class="intro">
+              <span class="overline"><svg class="icon" aria-hidden="true"><use href="#ic-video"/></svg> Video preview</span>
+              <h2>Start with a video</h2>
+              <p>Generate Sinhala subtitles or sync an existing SRT.</p>
+              <div class="intro-actions">
+                <button id="open-empty" class="primary"><svg class="icon" aria-hidden="true"><use href="#ic-folder"/></svg>Choose video</button>
+                <button id="paste-path"><svg class="icon" aria-hidden="true"><use href="#ic-link"/></svg>Paste path</button>
+              </div>
+            </div>
           </div>
           <div id="video-error" class="video-empty" hidden>
             <p>Prepare a compatible preview</p>
@@ -61,18 +92,21 @@
         </div>
 
         <div class="transport">
-          <input id="seek" class="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Seek in video" disabled>
+          <div class="scrubber">
+            <progress id="played" max="1" value="0" aria-hidden="true"></progress>
+            <input id="seek" class="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Seek in video" disabled>
+          </div>
           <div class="transport-row">
             <div class="transport-buttons">
-              <button id="play" class="play" title="Play or pause (Space)" aria-label="Play" disabled>▶</button>
-              <button id="back" aria-label="Back five seconds" title="Back 5 seconds (Left arrow)" disabled>−5s</button>
-              <button id="forward" aria-label="Forward five seconds" title="Forward 5 seconds (Right arrow)" disabled>+5s</button>
+              <button id="play" class="play" title="Play or pause (Space)" aria-label="Play" disabled><svg class="icon is-paused" aria-hidden="true"><use href="#ic-play"/></svg><svg class="icon is-playing" aria-hidden="true"><use href="#ic-pause"/></svg></button>
+              <button id="back" aria-label="Back five seconds" title="Back 5 seconds (Left arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#ic-back"/></svg></button>
+              <button id="forward" aria-label="Forward five seconds" title="Forward 5 seconds (Right arrow)" disabled><svg class="icon" aria-hidden="true"><use href="#ic-forward"/></svg></button>
             </div>
             <output id="time" class="time">00:00:00.000 <span>/ 00:00:00</span></output>
             <div class="transport-buttons secondary">
-              <label class="volume-label" for="volume">Volume</label>
+              <button id="mute" title="Mute" aria-label="Mute"><svg class="icon sound-on" aria-hidden="true"><use href="#ic-volume"/></svg><svg class="icon sound-off" aria-hidden="true"><use href="#ic-mute"/></svg></button>
               <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
-              <button id="fullscreen" title="Fullscreen preview" aria-label="Fullscreen" disabled>⛶</button>
+              <button id="fullscreen" title="Fullscreen preview" aria-label="Fullscreen" disabled><svg class="icon" aria-hidden="true"><use href="#ic-expand"/></svg></button>
             </div>
           </div>
         </div>
@@ -81,17 +115,21 @@
       <section class="cues card" aria-labelledby="cue-heading">
         <div class="cues-heading">
           <div>
-            <h2 id="cue-heading">Subtitle cues <span id="cue-count" class="count">0</span></h2>
+            <h2 id="cue-heading"><svg class="icon" aria-hidden="true"><use href="#ic-captions"/></svg>Subtitle cues <span id="cue-count" class="count">0</span></h2>
             <div id="subtitle-name" class="muted filename">No SRT open</div>
           </div>
           <div class="cue-options">
             <label class="checkbox"><input id="follow" type="checkbox" checked> Follow playback</label>
-            <input type="search" id="search" placeholder="Find a cue" aria-label="Find a subtitle cue">
+            <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#ic-search"/></svg><input type="search" id="search" placeholder="Find a cue" aria-label="Find a subtitle cue"></div>
           </div>
         </div>
-        <div class="cue-table-head"><span>#</span><span>Start</span><span>Dialogue</span></div>
+        <div class="cue-table-head"><span>#</span><span>Start</span><span class="end-label">End</span><span>Dialogue</span></div>
         <div id="cue-list" class="cue-list" role="listbox" aria-label="Subtitle cues">
-          <p id="cue-empty" class="empty-text">Open an SRT or generate Sinhala subtitles from a video.</p>
+          <div id="cue-empty" class="empty-state">
+            <svg class="icon" aria-hidden="true"><use href="#ic-captions"/></svg>
+            <strong>No subtitles yet</strong>
+            <p><button id="open-empty-srt" class="text-link">Open an SRT</button> or generate Sinhala subtitles from a video.</p>
+          </div>
         </div>
         <div id="text-editor" class="cue-editor" hidden>
           <div class="cue-editor-heading">
@@ -104,28 +142,32 @@
         </div>
       </section>
 
-      <details class="path-controls">
-        <summary>Paste video path</summary>
+      <dialog id="path-dialog" aria-labelledby="path-title">
+        <div class="section-heading">
+          <h2 id="path-title"><svg class="icon" aria-hidden="true"><use href="#ic-link"/></svg>Paste video path</h2>
+          <button type="button" id="path-close" class="subtle" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#ic-x"/></svg></button>
+        </div>
         <form id="path-form">
-          <input id="video-path" type="text" placeholder="F:\Download IDM\movie.mkv" aria-label="Full video path">
-          <button>Open path</button>
+          <input id="video-path" type="text" required autofocus placeholder="D:\Movies\movie.mkv" aria-label="Full video path">
+          <button class="primary">Open path</button>
         </form>
-      </details>
+      </dialog>
+      <button class="subtle" id="change-path" hidden><svg class="icon" aria-hidden="true"><use href="#ic-link"/></svg>Paste video path</button>
     </div>
 
     <aside class="side-column" aria-label="Processing and timing">
       <section class="card workflow" aria-labelledby="workflow-heading">
         <div class="section-heading">
-          <h2 id="workflow-heading">Subtitle workflow</h2>
+          <h2 id="workflow-heading"><svg class="icon" aria-hidden="true"><use href="#ic-sliders"/></svg>Subtitle workflow</h2>
         </div>
         <div class="modes" role="group" aria-label="Subtitle workflow">
-          <button class="mode selected" data-mode="generate" aria-pressed="true">Generate Sinhala</button>
-          <button class="mode" data-mode="sync" aria-pressed="false">Auto Sync</button>
+          <button class="mode selected" data-mode="generate" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#ic-spark"/></svg>Generate Sinhala</button>
+          <button class="mode" data-mode="sync" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#ic-sync"/></svg>Auto Sync</button>
         </div>
-        <label class="field">Audio track<select id="audio-track" disabled><option>Open a video</option></select></label>
+        <label class="field">Audio track<span class="picker"><svg class="icon" aria-hidden="true"><use href="#ic-wave"/></svg><select id="audio-track" disabled><option>No video loaded</option></select></span></label>
         <div class="field-grid">
           <label class="field">Source language
-            <select id="language" aria-describedby="language-detail">
+            <span class="picker"><svg class="icon" aria-hidden="true"><use href="#ic-languages"/></svg><select id="language" aria-describedby="language-detail">
               <option value="auto">Auto detect</option>
               <option value="multi">Multi-Language Auto Detect</option>
               <option value="en">English</option><option value="si">Sinhala</option>
@@ -142,37 +184,37 @@
               <option value="ar">Arabic</option><option value="id">Indonesian</option>
               <option value="th">Thai</option><option value="tr">Turkish</option>
               <option value="vi">Vietnamese</option><option value="tl">Tagalog</option>
-            </select>
+            </select></span>
           </label>
           <label class="field">Speech model
-            <select id="model">
+            <span class="picker"><svg class="icon" aria-hidden="true"><use href="#ic-chip"/></svg><select id="model">
               <option value="small">Small · balanced</option>
               <option value="base">Base · faster</option>
-            </select>
+            </select></span>
           </label>
         </div>
         <p id="language-detail" class="muted" hidden></p>
         <div id="generate-options">
           <label class="field">Sinhala translation
-            <select id="translation-mode">
+            <span class="picker"><svg class="icon" aria-hidden="true"><use href="#ic-captions"/></svg><select id="translation-mode">
               <option value="compact">Compact · smaller models</option>
               <option value="detailed">Detailed · 3 GB model</option>
-            </select>
+            </select></span>
           </label>
           <label class="checkbox"><input id="autosave" type="checkbox" checked> Save generated SRT beside the video</label>
         </div>
         <div id="sync-options" hidden>
           <label class="field">Matching method
-            <select id="match-method">
+            <span class="picker"><select id="match-method">
               <option value="samples">Dialogue anchors</option>
               <option value="precise">Match every cue</option>
               <option value="audio">Speech timing only</option>
-            </select>
+            </select></span>
           </label>
           <p id="match-detail" class="muted">Checks speech across the video and compares dialogue at several points.</p>
           <label class="checkbox automatic-check"><input id="auto-check" type="checkbox"> Check automatically when files are opened</label>
         </div>
-        <button id="run" class="primary run" disabled>Generate Sinhala SRT</button>
+        <button id="run" class="primary run" disabled><svg class="icon run-generate" aria-hidden="true"><use href="#ic-spark"/></svg><svg class="icon run-sync" aria-hidden="true"><use href="#ic-sync"/></svg><span id="run-label">Generate Sinhala SRT</span></button>
         <p id="run-hint" class="muted">Open a video to begin.</p>
         <div id="progress-panel" class="progress-panel" hidden>
           <div class="progress-heading"><span id="job-stage">Starting</span><span id="job-percent"></span></div>
@@ -184,15 +226,15 @@
 
       <section class="card timing" aria-labelledby="timing-heading">
         <div class="section-heading timing-heading">
-          <h2 id="timing-heading">Live timing</h2>
-          <button id="undo" class="subtle" disabled>Undo</button>
+          <h2 id="timing-heading"><svg class="icon" aria-hidden="true"><use href="#ic-time"/></svg>Live timing</h2>
+          <button id="undo" class="subtle" disabled><svg class="icon" aria-hidden="true"><use href="#ic-undo"/></svg>Undo</button>
         </div>
         <label class="field">Apply to
-          <select id="scope">
+          <span class="picker"><select id="scope">
             <option value="all">All subtitles</option>
             <option value="from">Selected cue onward</option>
             <option value="one">Selected cue only</option>
-          </select>
+          </select></span>
         </label>
         <div class="nudge-row" role="group" aria-label="Nudge subtitle timing">
           <button data-shift="-1000" title="One second earlier" disabled>−1s</button>
@@ -208,7 +250,7 @@
           <button id="shift-apply" disabled>Apply shift</button>
         </form>
         <div class="anchor-panel">
-          <h3>Match cue to playhead</h3>
+          <h3><svg class="icon" aria-hidden="true"><use href="#ic-pin"/></svg>Match cue to playhead</h3>
           <p class="muted">Set a point on the first word. Set a second point on a later line to fix drift.</p>
           <div class="anchor-buttons">
             <button id="point-one" disabled>Set point 1</button>
@@ -216,14 +258,14 @@
           </div>
           <p id="anchor-points" class="anchor-points muted" hidden></p>
         </div>
-        <p class="keyboard muted"><kbd>[</kbd> earlier <kbd>]</kbd> later <kbd>Space</kbd> play or pause</p>
+        <p class="keyboard muted"><svg class="icon" aria-hidden="true"><use href="#ic-keyboard"/></svg><kbd>[</kbd> earlier <kbd>]</kbd> later <kbd>Space</kbd> play or pause</p>
       </section>
-      <button id="download" class="subtle download" disabled>Download SRT from browser</button>
+      <button id="download" class="subtle download" disabled><svg class="icon" aria-hidden="true"><use href="#ic-save"/></svg>Download SRT from browser</button>
     </aside>
   </main>
   <main class="batch" id="batch-view" aria-labelledby="batch-heading" hidden>
     <div class="batch-title">
-      <h2 id="batch-heading">Batch Sync</h2>
+      <h2 id="batch-heading"><svg class="icon" aria-hidden="true"><use href="#ic-layers"/></svg>Batch Sync</h2>
       <p class="muted">Match a season with its Sinhala subtitles and sync one episode at a time.</p>
     </div>
 
@@ -233,20 +275,20 @@
           <label class="field">Video folder
             <input id="batch-folder" required placeholder="Paste a season folder path" autocomplete="off" spellcheck="false">
           </label>
-          <button type="button" id="batch-browse" aria-label="Browse for video folder">Browse</button>
+          <button type="button" id="batch-browse" aria-label="Browse for video folder"><svg class="icon" aria-hidden="true"><use href="#ic-folder"/></svg>Browse</button>
         </div>
         <div class="batch-path">
           <label class="field">SRT folder (optional)
             <input id="batch-srt-folder" placeholder="Same as video folder" autocomplete="off" spellcheck="false">
           </label>
-          <button type="button" id="batch-srt-browse" aria-label="Browse for SRT folder">Browse</button>
+          <button type="button" id="batch-srt-browse" aria-label="Browse for SRT folder"><svg class="icon" aria-hidden="true"><use href="#ic-folder"/></svg>Browse</button>
         </div>
-        <button id="batch-scan">Scan folders</button>
+        <button id="batch-scan"><svg class="icon" aria-hidden="true"><use href="#ic-search"/></svg>Scan folders</button>
       </div>
       <div class="batch-settings">
-        <label class="field">Matching method<select id="batch-method"></select></label>
-        <label class="field">Source language<select id="batch-language" aria-describedby="batch-language-detail"></select></label>
-        <label class="field">Speech model<select id="batch-model"></select></label>
+        <label class="field">Matching method<span class="picker"><select id="batch-method"></select></span></label>
+        <label class="field">Source language<span class="picker"><select id="batch-language" aria-describedby="batch-language-detail"></select></span></label>
+        <label class="field">Speech model<span class="picker"><select id="batch-model"></select></span></label>
         <p class="muted">Includes subfolders. Uses each video’s default audio track.</p>
         <p id="batch-language-detail" class="muted" hidden></p>
       </div>
@@ -256,7 +298,7 @@
     <section class="card batch-queue" aria-labelledby="batch-queue-title">
       <div class="batch-toolbar">
         <div>
-          <h3 id="batch-queue-title">Episodes <span class="count" id="batch-count">0</span></h3>
+          <h3 id="batch-queue-title"><svg class="icon" aria-hidden="true"><use href="#ic-video"/></svg>Episodes <span class="count" id="batch-count">0</span></h3>
           <p id="batch-summary" class="muted" role="status"></p>
         </div>
         <button id="batch-start" class="primary" disabled>Sync selected</button>
@@ -267,6 +309,7 @@
         <progress id="batch-bar" max="100" aria-labelledby="batch-stage"></progress>
       </div>
       <div id="batch-empty">
+        <svg class="icon" aria-hidden="true"><use href="#ic-layers"/></svg>
         <strong>Scan your folders to preview matches</strong>
         <p class="muted">Episode numbers like <code>S01E02</code> or <code>1x02</code> help pair files with different names.</p>
       </div>

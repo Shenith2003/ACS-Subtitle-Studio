@@ -1,4 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
-  <rect width="36" height="36" rx="8" fill="#ffc46b"/>
-  <path d="M8 12h20M8 18h13M8 24h17" fill="none" stroke="#301d0a" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="sunset" x2=".85" y2="1">
+      <stop stop-color="#ffbd84"/><stop offset="1" stop-color="#ff795e"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="12" fill="url(#sunset)"/>
+  <path d="M16 9.5Q16 8 17.4 8.8L26.4 14.1Q27.7 15 26.4 15.9L17.4 21.2Q16 22 16 20.5Z" fill="#281827"/>
+  <path d="M8.5 26h6m5 0h12m-23 5h12m5 0h6" fill="none" stroke="#281827" stroke-width="2.7" stroke-linecap="round"/>
 </svg>
