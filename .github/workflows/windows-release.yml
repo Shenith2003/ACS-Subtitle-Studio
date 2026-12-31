@@ -1,0 +1,66 @@
+name: Windows release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialize releases without cancelling a queued update when another push arrives.
+concurrency:
+  group: acs-windows-releases
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+
+      - name: Fetch and verify the Windows media tools
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
+          $url = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip"
+          curl.exe --fail --location --retry 3 --silent --show-error --output $zip $url
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48") {
+            throw "FFmpeg checksum mismatch"
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+          $bin = Join-Path $env:RUNNER_TEMP "ffmpeg-9.1-full_build/bin"
+          foreach ($tool in "ffmpeg.exe","ffprobe.exe") {
+            if (!(Test-Path (Join-Path $bin $tool))) { throw "Missing $tool" }
+          }
+          $bin >> $env:GITHUB_PATH
+
+      - name: Build the standalone EXE
+        shell: cmd
+        run: |
+          python -m venv .venv || exit /b 1
+          call Build-Standalone.cmd
+
+      - name: Test the editor and the packaged EXE
+        shell: cmd
+        run: |
+          .venv\Scripts\python.exe -B -m unittest discover -s tests -v || exit /b 1
+          node --check web\editor.js || exit /b 1
+          node --check web\batch.js || exit /b 1
+          .venv\Scripts\python.exe -B tests\check_standalone.py "dist\ACS Subtitle Studio.exe"
+
+      - name: Publish the verified EXE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/publish_windows.py
