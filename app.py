@@ -10,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +21,9 @@ from subtitles import parse_srt_with_stats, srt_bytes
 
 ROOT = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
+WINDOWLESS = WINDOWS and Path(sys.executable).name.lower() == "pythonw.exe"
+# The desktop host uses pythonw. Workers and the Tcl/Tk picker need standard streams.
+PYTHON = str(Path(sys.executable).with_name("python.exe")) if WINDOWLESS else sys.executable
 ASSETS = {
     "": ("index.html", "text/html; charset=utf-8"),
     "studio.css": ("studio.css", "text/css; charset=utf-8"),
@@ -154,12 +156,12 @@ class Job:
         try:
             if self.action != "preview" and not dependencies_installed():
                 self.report("Installing local AI components")
-                cmd = [sys.executable, "-m", "pip", "--disable-pip-version-check", "install", "-r", str(ROOT / "requirements.txt")]
+                cmd = [PYTHON, "-m", "pip", "--disable-pip-version-check", "install", "-r", str(ROOT / "requirements.txt")]
                 if self.execute(cmd):
-                    raise ValueError("AI component setup failed. Check the internet connection and the studio console, then retry.")
+                    raise ValueError("AI component setup failed. Check the internet connection and retry.")
             self.config["result"] = str(self.result)
             self.request.write_text(json.dumps(self.config, ensure_ascii=False), encoding="utf-8")
-            code = self.execute([sys.executable, "-u", str(ROOT / "engine.py"), str(self.request)], worker=True)
+            code = self.execute([PYTHON, "-u", str(ROOT / "engine.py"), str(self.request)], worker=True)
             with self.lock:
                 if self.result.is_file() and code == 0:
                     self.status = "done"
@@ -167,7 +169,7 @@ class Job:
                     self.status = "cancelled"
                 else:
                     self.status = "error"
-                    self.error = self.error or "The local AI worker stopped. See the studio console for details."
+                    self.error = self.error or "The local AI worker stopped unexpectedly. Check available memory and disk space."
         except Exception as error:
             with self.lock:
                 self.status = "cancelled" if self.cancelled else "error"
@@ -224,14 +226,14 @@ class Studio:
             folder = str(self.video["path"].parent) if self.video else default_directory()
             if mode == "folder" and isinstance(initial, str) and initial and Path(initial).is_dir():
                 folder = initial
-            cmd = [sys.executable, str(ROOT / "app.py"), "--pick", mode, folder, name]
+            cmd = [PYTHON, str(ROOT / "app.py"), "--pick", mode, folder, name]
             result = subprocess.run(cmd, capture_output=True, **FFMPEG_OPTIONS)
         if result.returncode:
             if mode == "folder":
                 raise ValueError("The folder picker is unavailable. Paste a folder path instead.")
             if mode == "video":
                 raise ValueError("The file picker is unavailable. Use Paste video path to open the file.")
-            raise ValueError("The Save dialog is unavailable. Use Download SRT to save from the browser.")
+            raise ValueError("The Save dialog is unavailable. Try Download SRT instead.")
         return json.loads(result.stdout)
 
     def session(self):
@@ -543,6 +545,10 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "api/save":
                 result = studio.export(data)
             elif route == "api/exit":
+                if getattr(self.server, "close_window", None):
+                    self.respond({"ok": True, "desktop": True})
+                    self.server.close_window()
+                    return
                 studio.stop()
                 self.respond({"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -560,7 +566,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Run ACS Subtitle Studio on this computer.")
     parser.add_argument("video", nargs="?")
-    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--no-browser", action="store_true", help="Run only the local server, without a desktop window.")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="ACS-Subtitle-Studio-") as workspace:
         studio = Studio(workspace)
@@ -570,14 +576,13 @@ def main():
             server.studio = studio
             server.host_header = f"127.0.0.1:{server.server_port}"
             url = f"http://{server.host_header}/{studio.token}/"
-            print(f"ACS Subtitle Studio is running.\n{url}\nKeep this window open while using the studio.", flush=True)
-            if not options.no_browser:
-                try:
-                    webbrowser.open(url, new=1)
-                except OSError as error:
-                    print(error, flush=True)
             try:
-                server.serve_forever()
+                if options.no_browser:
+                    print(f"ACS Subtitle Studio is running.\n{url}\nKeep this window open while using the studio.", flush=True)
+                    server.serve_forever()
+                else:
+                    from desktop import run_window
+                    run_window(server, url)
             except KeyboardInterrupt:
                 pass
             finally:
@@ -588,4 +593,11 @@ if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "--pick":
         pick_file(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
     else:
-        main()
+        try:
+            main()
+        except Exception as error:
+            if not WINDOWLESS:
+                raise
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, f"{error}\n\nTry reopening Start-ACS-Studio.cmd.", "ACS Subtitle Studio", 0x10)
+            sys.exit(1)

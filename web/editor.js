@@ -857,10 +857,12 @@ document.addEventListener("keydown", event => {
 });
 $("exit").addEventListener("click", async () => {
   try {
+    const result = await api("exit", {});
+    // A desktop close can still be cancelled in the native window.
+    if (result.desktop) return;
     video.pause();
     video.removeAttribute("src");
     video.load();
-    await api("exit", {});
     clearTimeout(pollTimer);
     document.body.replaceChildren();
     const message = document.createElement("p");

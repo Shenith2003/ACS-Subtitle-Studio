@@ -31,6 +31,18 @@ py -3.11 -m venv ".venv"
 if errorlevel 1 goto failed
 
 :run
+if /i "%~1"=="--no-browser" goto console
+if /i "%~2"=="--no-browser" goto console
+if /i "%~1"=="--help" goto console
+if /i "%~1"=="-h" goto console
+".venv\Scripts\python.exe" -B desktop.py
+if errorlevel 1 goto failed
+start "" ".venv\Scripts\pythonw.exe" -B app.py %*
+if errorlevel 1 goto failed
+popd
+exit /b 0
+
+:console
 ".venv\Scripts\python.exe" -u app.py %*
 if errorlevel 1 goto failed
 popd

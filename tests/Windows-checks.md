@@ -1,6 +1,16 @@
 # ACS Subtitle Studio on Windows 11
 
-Tested on Windows 11 Pro x64 with Python 3.12.10, FFmpeg and ffprobe 9.1, and Chrome. The launcher created the local virtual environment. Tests used Whisper Small, Auto detect, and Compact translation.
+Tested on Windows 11 Pro x64 with Python 3.12.10, FFmpeg and ffprobe 9.1. Tests used Whisper Small, Auto detect, and Compact translation.
+
+## Desktop window
+
+The desktop shortcut and `Start-ACS-Studio.cmd` both opened a maximized ACS window using WebView2. The launcher returned immediately after starting the window, including when passed a video path containing spaces. The server-only `--no-browser` option still supported session and exit requests.
+
+The desktop player played a 29.35-second clip, sought to 8.5 seconds, entered fullscreen and restored the editor. The compatible preview reached nine seek positions in both directions. Open video, Open SRT and Save SRT used Windows dialogs. The saved file contained UTF-8 Sinhala text. Download SRT opened a Save As dialog, which was cancelled in this check.
+
+Compact generation detected Spanish and produced six Sinhala cues with one marked for review. Cancelling an exit request let generation continue. Speech timing only applied a −1.520 s adjustment to the delayed SRT. Batch Sync matched two test episodes and wrote two synced SRTs. Closing the window with either Exit or × stopped the local server.
+
+The Chrome checks below were recorded before the desktop launch change.
 
 ## Playback and disconnects
 

@@ -4,9 +4,11 @@ Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක�
 
 ## Windows එකේ open කරන්න
 
-1. ZIP එක සම්පූර්ණයෙන් extract කරලා **Start-ACS-Studio.cmd** double-click කරන්න. Browser එකෙන් Studio එක open වෙයි. Studio එක දුවන අතරේ console window එකත් open තියාගන්න.
+1. ZIP එක සම්පූර්ණයෙන් extract කරලා **Start-ACS-Studio.cmd** double-click කරන්න. Studio එක වෙනම Windows desktop window එකක ඇරෙනවා. පළමු වතාවේදී desktop එකට අවශ්‍ය pywebview package එක install කරන්න internet අවශ්‍යයි. Setup එකෙන් පස්සේ console එක ඉබේම වැහෙනවා.
 2. **Open video** ඔබලා MP4, MKV හෝ වෙනත් video එකක් තෝරන්න. PC එකේ තියෙනවා නම් picker එක F:\Download IDM folder එකෙන් පටන් ගන්නවා.
-3. **Audio track** එකෙන් අවශ්‍ය dubbed හෝ original track එක තෝරන්න. Browser එකට video එක play කරන්න හෝ තෝරපු audio track එක අහන්න **Compatible preview** ඔබන්න. ඒකට FFmpeg එක temporary MP4 preview එකක් හදනවා.
+3. **Audio track** එකෙන් අවශ්‍ය dubbed හෝ original track එක තෝරන්න. Video එක play වෙන්නේ නැත්නම් හෝ තෝරපු audio track එක අහන්න ඕන නම් **Compatible preview** ඔබන්න. ඒකට FFmpeg එක temporary MP4 preview එකක් හදනවා.
+
+Desktop window එකට Microsoft Edge WebView2 Runtime අවශ්‍යයි. Video එකක් කෙළින්ම ඇරගන්න ඒ file එක **Start-ACS-Studio.cmd** උඩට drag කරන්න. පරීක්ෂණ සඳහා local server එක විතරක් අවශ්‍ය නම් `Start-ACS-Studio.cmd --no-browser` භාවිතා කරන්න.
 
 Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffprobe අවශ්‍යයි. දැනට තියෙන FFmpeg installation එක PATH එකෙන් භාවිතා කරනවා. FFmpeg folder එක PATH එකේ නැත්නම් ffmpeg.exe සහ ffprobe.exe launcher එක ළඟ තියන්න. Python install කරන්න ඕන නම් Windows installer එකෙන් pip සහ Tcl/Tk තෝරන්න. [Python Windows downloads](https://www.python.org/downloads/windows/)
 
@@ -60,14 +62,14 @@ Cue එක ළඟ **EN**, **ES** වගේ සලකුණට mouse එක ග�
 
 සාර්ථක ප්‍රතිඵල video එක ළඟම `Journey.S01E02.1080p.synced.srt` වගේ UTF-8 files විදිහට save වෙනවා. කලින් result එකක් තිබුණොත් `.synced.2.srt` වගේ අලුත් නමක් ලැබෙනවා. මුල් SRT එක වෙනස් වෙන්නේ නැහැ. නැවත scan කරද්දී මේ results තෝරන්නේ නැහැ.
 
-Timing ගැන විශ්වාසයක් නැත්නම් **Review** පෙන්වනවා. **No file saved** නම් queue එක ඉවර වුණාම **Open in editor** ඔබලා ඒ episode එක අතින් හදන්න. **Failed** වුණු episode එකක් නිසා අනෙක් ඒවා නතර වෙන්නේ නැහැ. **Cancel batch** කළොත් එතෙක් save කළ files ඉතිරි වෙනවා. Browser එක refresh කළත් queue එක දිගටම වැඩ කරනවා. අවසන් වනතුරු Studio එක **Exit** කරන්න එපා.
+Timing ගැන විශ්වාසයක් නැත්නම් **Review** පෙන්වනවා. **No file saved** නම් queue එක ඉවර වුණාම **Open in editor** ඔබලා ඒ episode එක අතින් හදන්න. **Failed** වුණු episode එකක් නිසා අනෙක් ඒවා නතර වෙන්නේ නැහැ. **Cancel batch** කළොත් එතෙක් save කළ files ඉතිරි වෙනවා. Queue එක අවසන් වනතුරු Studio එක open තියාගන්න. Window එක minimize කරන්න පුළුවන්.
 
 ## වීඩියෝව play කරන ගමන් හදන්න
 
 - **[** සහ **]** යතුරු වලින් subtitle එක 0.1s කලින් හෝ පස්සට ගෙනියන්න. **Shift** එක්ක ඒ යතුරු ඔබලා 1s බැගින් වෙනස් කරන්න.
 - දෙබස පටන් ගන්න තැන pause කරලා, cue එක තෝරලා **Set point 1** ඔබන්න. දෙවැනි දෙබසකදී **Set point 2** යොදාගෙන drift එක හදාගන්න.
-- **Save SRT** එක්ක output එකට වෙනම නමක් ලැබෙනවා. Windows Save dialog එක වෙනුවට **Download SRT from browser** එකත් භාවිතා කරන්න පුළුවන්.
-- වැඩේ ඉවර වුණාම **Exit** ඔබන්න. වැඩ අතරමග නවත්තන්න **Cancel job** යොදාගන්න.
+- **Save SRT** හෝ **Download SRT** ඔබලා Windows dialog එකෙන් file එක save කරන තැන තෝරන්න.
+- වෙනස්කම් save කළාට පස්සේ **Exit** හෝ window එකේ **×** ඔබන්න. Job එකක් තවමත් ක්‍රියාත්මක නම් ඒක නවත්වන්න කලින් තහවුරු කරන්න අහනවා. වැඩේ දිගටම කරගෙන යන්න **Cancel** තෝරන්න.
 
 ## Local models
 
