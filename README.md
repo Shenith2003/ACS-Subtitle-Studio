@@ -8,7 +8,14 @@ Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක�
 
 **ACS Subtitle Studio.exe** double-click කරන්න. Windows 11 x64 PC එකකට ගෙනියන්න ඒ file එක විතරක් copy කරන්න. Python, FFmpeg, ffprobe සහ editor එක EXE එක ඇතුළේ තියෙනවා. Project folder එක අවශ්‍ය නැහැ. Microsoft Edge WebView2 Runtime එක PC එකේ තියෙන්න ඕන. Open කරන විට තාවකාලික files සූදානම් වෙන්න තත්පර කිහිපයක් ගත වෙනවා.
 
-AI models වෙනම `%LOCALAPPDATA%\ACS-Subtitle-Studio\models` තුළ තැන්පත් වෙනවා. කලින් download කරපු models ඒ Windows account එකේම නැවත භාවිතා කරනවා. අලුත් PC එකක භාවිතා කරන model එක මුල් වතාවේ download කරන්න internet අවශ්‍යයි. Offline භාවිතයට කලින් download කළ `models` folder එකත් ඒ PC එකේ එම ස්ථානයට copy කරන්න පුළුවන්.
+## පළමු වතාවේ AI models බාගැනීම
+
+Studio එක මුලින්ම ඇරෙන විට **AI models 6ම** එකින් එක පසුබිමේ download වෙනවා. අලුත් PC එකකට **4.54 GB** පමණ data අවශ්‍යයි. Models සහ තාවකාලික files සඳහා Windows drive එකේ අමතර ඉඩ තබාගන්න. කලින් බාගත් models නැවත භාවිතා කරනවා.
+
+- ඉහළින් මුළු ප්‍රගතිය, බාගත් ප්‍රමාණය සහ සූදානම් models ගණන පෙන්වනවා. **Details** යටතේ එක් එක් model එකේ ප්‍රගතිය බලන්න. Panel එක වහලා නම් **Models** ඔබන්න.
+- **Pause** සහ **Resume** මගින් download එක පාලනය කරන්න. Internet නැති වුණොත් නැවත සම්බන්ධ වී **Retry** ඔබන්න. App එක වසා නැවත ඇරියත් ඉතිරි files බාගැනීම ස්වයංක්‍රීයව ඇරඹෙනවා. Server එක ඉඩ දෙන විට බාගැනීම නතර වූ තැනින්ම දිගටම යනවා.
+- Generate Sinhala, Auto Sync හෝ Batch job එකක් පටන් ගත්තොත් එයට අවශ්‍ය models මුලින්ම බාගන්නවා. Job එක අවසන් වූ පසු අනෙක් downloads නැවත ඇරඹෙනවා.
+- **6 of 6 ready** පෙන්වූ පසු EXE එකෙන් offline වැඩ කරන්න පුළුවන්. වෙනත් PC එකකට offline ගෙනියන්න EXE එකත් `%LOCALAPPDATA%\ACS-Subtitle-Studio\models` folder එකත් copy කරන්න. ඒ PC එකේත් models එම ස්ථානයේම තබන්න.
 
 ## වෙනත් PC එකක Automatic Updates
 
@@ -32,7 +39,7 @@ Desktop window එකට Microsoft Edge WebView2 Runtime අවශ්‍යය�
 
 Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffprobe අවශ්‍යයි. දැනට තියෙන FFmpeg installation එක PATH එකෙන් භාවිතා කරනවා. FFmpeg folder එක PATH එකේ නැත්නම් ffmpeg.exe සහ ffprobe.exe launcher එක ළඟ තියන්න. Python install කරන්න ඕන නම් Windows installer එකෙන් pip සහ Tcl/Tk තෝරන්න. [Python Windows downloads](https://www.python.org/downloads/windows/)
 
-පළමු AI run එකේ packages සහ අදාළ models download වෙනවා. **Small** speech model එක 484 MB පමණ. English සිට Sinhala වලට 311 MB පමණ model එකක් යොදාගන්නවා. වෙනත් භාෂා සහ dialogue matching සඳහා අදාළ වෙනම models අවශ්‍ය වෙලාවට download වෙනවා. Model එකක් බාගත් පසු ඒ workflow එක offline දුවන්න පුළුවන්. Video, audio සහ subtitle file processing PC එකේම සිදු වෙනවා. 8 GB RAM PC එකකට මුලින් **Small · balanced** භාවිතා කරන්න. වේගය අවශ්‍ය නම් **Base · faster** තෝරන්න. දිග movie එකක් process වෙන්න ගතවන කාලය CPU එකට අනුව වෙනස් වෙනවා.
+Source එකෙන් දුවන විට පළමු AI run එකේදී අවශ්‍ය Python packages install වෙනවා. Models බාගැනීම editor එක ඇරෙන විට පටන් ගන්නවා. Video, audio සහ subtitle file processing PC එකේම සිදු වෙනවා. 8 GB RAM PC එකකට මුලින් **Small · balanced** භාවිතා කරන්න. වේගය අවශ්‍ය නම් **Base · faster** තෝරන්න. දිග movie එකක් process වෙන්න ගතවන කාලය CPU එකට අනුව වෙනස් වෙනවා.
 
 ## Video එකෙන් Sinhala SRT එකක් හදන්න
 
@@ -45,7 +52,7 @@ Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffp
 
 **Generate Sinhala** එකේ **Compact** තෝරද්දී එකම දෙබසට පරිවර්තන කිහිපයක් හදලා කතාවේ අර්ථයට සමීප, කටවහරට ගැළපෙන පේළිය තෝරනවා. වෙනත් භාෂාවලදී හැකි විට කෙළින්ම සිංහලට හරවපු පේළියත් English හරහා ලැබුණු පේළියත් සසඳනවා. උදාහරණයක් විදිහට ටිකට් කොහේද කියලා ඇහුවම ඊළඟ දෙබසේ “they” කියන්නේ කවුරු ගැනද, මොනවා ගැනද කියලා කලින් ප්‍රශ්නයෙන් බලනවා. කෙටි දෙබසක වචන හරිහැටි ඇහිලා නැත්නම් ඒ කොටස හෙමින් නැවත අහලා මුල් වෙලාවට ගළපනවා.
 
-අර්ථය සසඳන්න Auto Sync එකේ භාවිත කරන E5 model එකම යොදාගන්නවා. ඒක කලින් බාගෙන නැත්නම් 135 MB පමණ download වෙනවා. Compact එකේ වෙනත් භාෂාවලටත් English සිට Sinhala වලට හරවන model එක අවශ්‍ය වෙන්න පුළුවන්. මේ පරීක්ෂා නිසා කලින්ට වඩා කාලය ගත වෙන්න පුළුවන්. දෙබස් PC එකේම පරිවර්තනය වෙනවා.
+අර්ථය සසඳන්න Auto Sync එකේ භාවිත කරන E5 model එකම යොදාගන්නවා. Compact එකේ වෙනත් භාෂාවලටත් English සිට Sinhala වලට හරවන model එක අවශ්‍ය වෙන්න පුළුවන්. මේ පරීක්ෂා නිසා කලින්ට වඩා කාලය ගත වෙන්න පුළුවන්. දෙබස් PC එකේම පරිවර්තනය වෙනවා.
 
 **◇** තියෙන පේළියක් තෝරලා **Edit cue** යටින් හඳුනාගත් දෙබස සහ නැවත බලන්න හේතුව කියවන්න. **Jump to cue** ඔබලා අදාළ කොටස අහන්න. නම්, ගණන්, වේලාවන් සහ “එපා” වගේ වචන නැවත බලන්න. ශබ්දය පැහැදිලි නැති විට හෝ භාෂා මාරු වෙන විට සලකුණක් නැති පේළියකත් වැරදි තියෙන්න පුළුවන්. **Apply text** ඔබලා පසුව **Save SRT** එකෙන් සංස්කරණය කළ පිටපත save කරන්න.
 
@@ -53,7 +60,7 @@ Python 3.11 හෝ 3.12 (64-bit), pip, Tcl/Tk සහ FFmpeg සමඟ එන ffp
 
 **Source language → Multi-Language Auto Detect** තෝරන්න. උදාහරණයක් විදිහට එක චරිතයක් English වලින් කතා කරලා තවත් කෙනෙක් Spanish වලින් උත්තර දෙනවා නම් දෙබස් දෙක වෙන වෙනම හඳුනාගන්නවා. විරාම අනුව කතාව වෙන් කරන නිසා සාමාන්‍ය **Auto detect** එකට වඩා කාලය ගත වෙනවා. ඉතා කෙටි උත්තර, එකම වාක්‍යය ඇතුළේ භාෂාව මාරු වීම සහ එකවර කතා කරන හඬවල් මඟ හැරෙන්න පුළුවන්.
 
-- **Generate Sinhala** එකේ තෝරාගත් track එක පුරාම දෙබස් හඳුනාගෙන Sinhala වලට පරිවර්තනය කරනවා. Sinhala කියලා හඳුනාගත් කොටස් කෙළින්ම යොදාගන්නවා. **Compact** එකේදී එක් වරකට එක translation model එකක් පමණක් භාවිත කරනවා. වෙනත් භාෂා සඳහා මුල් වතාවේදී 500 MB පමණ අමතර download එකක් අවශ්‍ය වෙන්න පුළුවන්.
+- **Generate Sinhala** එකේ තෝරාගත් track එක පුරාම දෙබස් හඳුනාගෙන Sinhala වලට පරිවර්තනය කරනවා. Sinhala කියලා හඳුනාගත් කොටස් කෙළින්ම යොදාගන්නවා. **Compact** එකේදී එක් වරකට එක translation model එකක් පමණක් භාවිත කරනවා.
 - **Auto Sync** සහ **Batch Sync** වලදී දැනට තියෙන Sinhala SRT එකේ වචන එලෙසම තියාගෙන timing හදනවා. **Dialogue anchors** දිගු වීඩියෝවල තෝරාගත් කොටස් පමණක් පරීක්ෂා කරනවා. මුළු වීඩියෝවේම භාෂා පරීක්ෂා කරන්න **Match every cue** තෝරන්න. **Speech timing only** එකේදී භාෂා හඳුනාගැනීම අක්‍රියයි.
 - **Batch Sync** එකේ **Source language** වෙනම තෝරන්න. එක් එක් episode එකේ default audio track එක වෙන වෙනම පරීක්ෂා කරනවා. ප්‍රතිඵල ලැයිස්තුවේ හඳුනාගත් භාෂා පෙන්වනවා. **Open in editor** එකෙන් අදාළ පේළි බලන්න.
 

@@ -41,6 +41,141 @@ async function api(route, payload) {
   return data;
 }
 
+function setupModels(initial) {
+  const open = $("models-open");
+  const panel = $("models-panel");
+  const details = $("models-details");
+  const list = $("models-list");
+  const action = $("models-action");
+  const headings = {
+    checking: "Checking AI models", downloading: "Downloading AI models", paused: "Downloads paused",
+    waiting: "Waiting for current job", error: "Download failed", done: "AI models ready"
+  };
+  let status = initial;
+  let timer;
+  let request = 0;
+  let pending = false;
+
+  function bytes(value) {
+    if (value >= 1e9) return (value / 1e9).toFixed(2) + " GB";
+    if (value >= 1e6) return (value / 1e6).toFixed(1) + " MB";
+    if (value >= 1e3) return Math.floor(value / 1e3) + " KB";
+    return value + " B";
+  }
+
+  function size(item) {
+    if (!item.total) return "";
+    return (item.state === "done" ? "" : bytes(item.downloaded) + " / ") + bytes(item.total);
+  }
+
+  function percent(item) {
+    return Number.isFinite(item.percent) ? Math.floor(item.percent) + "%" : "";
+  }
+
+  function meter(bar, item) {
+    if (item.total && Number.isFinite(item.percent)) bar.value = item.percent;
+    else bar.removeAttribute("value");
+  }
+
+  function expand(show) {
+    list.hidden = !show;
+    details.textContent = show ? "Hide details" : "Details";
+    details.setAttribute("aria-expanded", String(show));
+  }
+
+  function display(show) {
+    panel.hidden = !show;
+    open.setAttribute("aria-expanded", String(show));
+  }
+
+  function render(problem = "") {
+    const {state, models, current, file, completed, message} = status;
+    const title = headings[state];
+    const active = models.find(item => item.key === current);
+    const summary = active ? [active.label, percent(active), file].filter(Boolean).join(" · ") : "";
+    panel.dataset.state = open.dataset.state = state;
+    open.title = state === "downloading" ? title + " · " + percent(status) : title;
+    if ($("models-status").textContent !== title) $("models-status").textContent = title;
+    $("models-current").textContent = summary;
+    $("models-current").title = summary;
+    $("models-current").hidden = !summary;
+    $("models-count").textContent = completed + " of " + models.length + " ready";
+    $("models-size").textContent = size(status);
+    $("models-percent").textContent = percent(status);
+    meter($("models-progress"), status);
+    const info = $("models-message");
+    if (info.textContent !== (problem || message)) info.textContent = problem || message;
+    info.hidden = !info.textContent;
+    action.hidden = state === "done";
+    action.disabled = pending;
+    action.textContent = state === "error" ? "Retry" : state === "paused" ? "Resume" : "Pause";
+    details.hidden = state === "done";
+    if (state === "done") expand(true);
+
+    // Keep progress elements stable so a poll does not reset them or keyboard focus.
+    while (list.children.length > models.length) list.lastElementChild.remove();
+    models.forEach((item, index) => {
+      if (!list.children[index]) list.append($("model-row").content.cloneNode(true));
+      const row = list.children[index];
+      const bar = row.querySelector("progress");
+      row.dataset.state = item.state;
+      row.querySelector(".model-label").textContent = item.label;
+      row.querySelector(".model-state").textContent = {
+        done: "Ready", pending: "Queued", paused: "Paused", error: "Failed"
+      }[item.state] || percent(item);
+      row.querySelector(".model-size").textContent = size(item);
+      bar.setAttribute("aria-label", item.label);
+      meter(bar, item);
+    });
+    clearTimeout(timer);
+    if (state !== "done" && !pending) {
+      const active = state === "checking" || state === "downloading";
+      timer = setTimeout(() => refresh(state === "checking" ? "start" : undefined), active && !problem ? 1000 : 5000);
+    }
+  }
+
+  async function refresh(command) {
+    if (pending) return;
+    const id = ++request;
+    if (command) {
+      pending = true;
+      action.disabled = true;
+      clearTimeout(timer);
+    }
+    let problem;
+    try {
+      const next = await api("models", command ? {action: command} : undefined);
+      if (id !== request) return;
+      if (next.state === "done") {
+        if (panel.contains(document.activeElement)) open.focus();
+        if (list.hidden) display(false);
+        notify("All AI models are ready.");
+      } else if (next.state === "error" && status.state !== "error") display(true);
+      status = next;
+    } catch (error) {
+      problem = error.message;
+    } finally {
+      if (id === request) {
+        pending = false;
+        render(problem);
+      }
+    }
+  }
+
+  open.hidden = false;
+  display(status.state !== "done");
+  render();
+  if (["checking", "waiting"].includes(status.state)) refresh("start");
+  open.addEventListener("click", () => {
+    display(panel.hidden);
+    if (!panel.hidden) expand(true);
+  });
+  details.addEventListener("click", () => expand(list.hidden));
+  action.addEventListener("click", () => {
+    refresh(status.state === "error" ? "retry" : status.state === "paused" ? "resume" : "pause");
+  });
+}
+
 function setupUpdates(initial) {
   const dialog = $("updates-dialog");
   const open = $("updates-open");
@@ -233,8 +368,8 @@ function updateControls() {
     : trackIndex() === null ? "Choose a video containing a dialogue track."
     : mode === "sync" && !hasCues ? "Open the Sinhala SRT to check its timing."
     : loadedTrack !== trackIndex() ? "Prepare a compatible preview to hear the selected audio track in the player."
-    : mode === "generate" && $("translation-mode").value === "detailed" ? "The detailed model downloads about 3 GB on first use and can use about 5 GB of RAM."
-    : "The first AI run downloads the models used by this workflow.";
+    : mode === "generate" && $("translation-mode").value === "detailed" ? "Detailed translation can use about 5 GB of RAM."
+    : "Audio and subtitles are processed on this PC.";
 }
 
 function setMode(nextMode) {
@@ -959,6 +1094,7 @@ $("exit").addEventListener("click", async () => {
 window.addEventListener("DOMContentLoaded", async () => {
   try {
     const state = await api("session");
+    if (state.models) setupModels(state.models);
     if (state.updates) setupUpdates(state.updates);
     if (state.video) setVideo(state.video);
     if (state.batchPlan) Batch.restore(state.batchPlan);

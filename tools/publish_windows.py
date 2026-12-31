@@ -33,7 +33,9 @@ def publish(exe, tag, sha):
     notes = (
         f"Download **{ASSET}** for Windows 11 x64. Open the EXE directly. "
         "Python, FFmpeg and ffprobe are included. WebView2 Runtime is required. "
-        "AI models are downloaded on first use.\n\n"
+        "On first launch, Studio downloads all six AI models in the background "
+        "(4.54 GB on a new PC). Open **Models** to see progress, pause or resume. "
+        "Previously downloaded models are reused.\n\n"
         "**Automatic updates on other PCs**\n\n"
         "Copy the EXE to a writable folder and open it. No GitHub account, token or setup is required. "
         "Newer stable releases download when Studio starts and install on normal exit. "

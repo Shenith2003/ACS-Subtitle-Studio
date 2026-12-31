@@ -1,39 +1,21 @@
 import gc
-import hashlib
 import json
 import os
 import re
 import shutil
 import sys
 import tempfile
-import urllib.request
 import wave
 from bisect import bisect_left
 from collections import Counter
 from pathlib import Path
 
 from media import create_preview, extract_audio
+from model_store import MODELS, ensure_model
 from recognition import retry_uncertain
 from subtitles import cleaned_text, save_generated
 
 
-MODELS = {
-    "small": ("Systran/faster-whisper-small", "536b0662742c02347bc0e980a01041f333bce120", ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"]),
-    "base": ("Systran/faster-whisper-base", "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66", ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"]),
-    "translation": ("mydubber-org/m2m100-418M-ct2-int8", "71ff251591f41fa743595db5577a144460d77296", ["config.json", "model.bin", "sentencepiece.bpe.model", "shared_vocabulary.json"]),
-    "hplt": ("HPLT/translate-en-si-v2.0-hplt_opus", "6662991a9b3f292c42dcb0e7fff5f700e607edf7", ["model.en-si.spm", "model.en-si.vocab", "model.npz.best-chrf.npz"]),
-    "madlad": ("Zoowr/madlad400-3b-mt-ct2-int8", "dc87a252892a42d835675f68543d574709d1d8f1", ["config.json", "model.bin", "spiece.model", "shared_vocabulary.json"]),
-    "e5": ("Xenova/multilingual-e5-small", "761b726dd34fb83930e26aab4e9ac3899aa1fa78", ["tokenizer.json", "onnx/model_quantized.onnx"]),
-}
-MODEL_LABELS = {"small": "Whisper Small", "base": "Whisper Base", "translation": "multilingual translation", "hplt": "English to Sinhala translation", "madlad": "detailed Sinhala translation", "e5": "dialogue matching"}
-WEIGHTS_SHA256 = {
-    "small": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
-    "base": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
-    "e5": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
-    "translation": "590e9c7e229e84de8affe7b15487660a286d3d76e44a4ca10e33099b198d9a76",
-    "hplt": "ebee7c774bf13d0fca4feb0e58a009ae2122cd39b3b6c164d65bdd029b0bc855",
-    "madlad": "2725586867e4ed59b2d16ecdfb58ed80086c9d60084572e64afd8765d62cac3f",
-}
 M2M_LANGUAGES = set("af am ar ast az ba be bg bn br bs ca ceb cs cy da de el en es et fa ff fi fr fy ga gd gl gu ha he hi hr ht hu hy id ig ilo is it ja jv ka kk km kn ko lb lg ln lo lt lv mg mk ml mn mr ms my ne nl no ns oc or pa pl ps pt ro ru sd si sk sl so sq sr ss su sv sw ta th tl tn tr uk ur uz vi wo xh yi yo zh zu".split())
 SAMPLE_RATE = 16_000
 CPU_THREADS = min(4, max(1, (os.cpu_count() or 4) - 1))
@@ -44,44 +26,16 @@ def emit(kind, **fields):
 
 
 def model_files(key, cache):
-    repo, revision, files = MODELS[key]
-    folder = Path(cache) / key
-    for name in files:
-        destination = folder / name
-        if destination.is_file() and destination.stat().st_size:
-            continue
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        partial = destination.with_suffix(f"{destination.suffix}.{os.getpid()}.part")
-        label = f"Downloading {MODEL_LABELS[key]} model"
-        emit("progress", stage=label, percent=None)
-        url = f"https://huggingface.co/{repo}/resolve/{revision}/{name}"
-        try:
-            with urllib.request.urlopen(url, timeout=75) as incoming, partial.open("wb") as output:
-                total = int(incoming.headers.get("Content-Length") or 0)
-                downloaded = 0
-                last_percent = -1
-                digest = hashlib.sha256()
-                while data := incoming.read(1024 * 1024):
-                    output.write(data)
-                    digest.update(data)
-                    downloaded += len(data)
-                    percent = int(downloaded * 100 / total) if total else None
-                    if percent is not None and total >= 8_000_000 and percent != last_percent:
-                        emit("progress", stage=label, percent=min(100, percent))
-                        last_percent = percent
-            if not downloaded or (total and downloaded != total):
-                raise ValueError("The model file download is incomplete.")
-            expected = WEIGHTS_SHA256.get(key) if name.endswith((".bin", ".onnx", ".npz")) else None
-            if expected and digest.hexdigest() != expected:
-                raise ValueError("The downloaded model file did not pass verification.")
-            if destination.exists():
-                partial.unlink()
-            else:
-                partial.replace(destination)
-        except (OSError, ValueError) as error:
-            partial.unlink(missing_ok=True)
-            raise ValueError(f"Could not download the {MODEL_LABELS[key]} model. Check the internet connection, available disk space and retry. {error}") from error
-    return folder
+    last = None
+
+    def progress(name, count, total):
+        nonlocal last
+        percent = min(99, count * 100 // total)
+        if (name, percent) != last:
+            last = (name, percent)
+            emit("progress", stage=f"Downloading {MODELS[key].label} model", percent=percent)
+
+    return ensure_model(key, Path(cache), progress)
 
 
 def audio_slice(reader, start, end):

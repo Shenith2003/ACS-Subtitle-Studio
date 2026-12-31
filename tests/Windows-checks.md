@@ -2,6 +2,12 @@
 
 Tested on Windows 11 Pro x64 with Python 3.12.10, FFmpeg and ffprobe 9.1. Tests used Whisper Small, Auto detect, and Compact translation.
 
+## First-launch model setup
+
+The Windows desktop editor automatically started a fixture download in an isolated cache. UI Automation observed live model and overall percentages, paused the transfer, expanded Details, resumed and confirmed six ready models at 100%. A separate network test used an empty temporary cache for all 15 non-weight files across the six pinned repositories. All digests matched. Another test resumed a real translation file at byte 1,900,000 and verified the result against the local copy.
+
+The regression tests use small in-memory responses for the transfer, interruption, restart, checksum, low disk space and shared cache cases. They do not require network access.
+
 ## Standalone EXE
 
 Copied only the EXE into a temporary directory outside the checkout. The working directory was empty and PATH contained only the Windows and System32 directories. The existing per-user model cache was available.

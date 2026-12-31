@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from batch import BatchJob, BatchPlan
 from media import FFMPEG_OPTIONS, VIDEO_EXTENSIONS, probe
+from model_store import ModelSetup
 from subtitles import parse_srt_with_stats, srt_bytes
 
 
@@ -107,7 +108,6 @@ class Job:
         self.percent = None
         self.error = None
         self.process = None
-        self.worker_pid = None
         self.lock = threading.Lock()
         self.cancelled = False
         self.result = workspace / f"job-{number}.json"
@@ -137,8 +137,6 @@ class Job:
                 return -1
             self.process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE if worker else None, text=True, encoding="utf-8", errors="replace", **subprocess_options)
             process = self.process
-            if worker:
-                self.worker_pid = process.pid
         if worker:
             with process.stdout:
                 for line in process.stdout:
@@ -188,9 +186,6 @@ class Job:
                         leftover = path.with_suffix(".part.wav") if name == "audio" else path
                         leftover.unlink(missing_ok=True)
                 self.result.with_suffix(".part.json").unlink(missing_ok=True)
-                if self.worker_pid and "modelCache" in self.config:
-                    for leftover in Path(self.config["modelCache"]).rglob(f"*.{self.worker_pid}.part"):
-                        leftover.unlink(missing_ok=True)
 
     def cancel(self):
         with self.lock:
@@ -217,6 +212,7 @@ class Studio:
         self.workspace = Path(workspace)
         location = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".cache"))
         self.model_cache = Path(os.environ.get("ACS_STUDIO_MODEL_DIR", location / "ACS-Subtitle-Studio" / "models")).expanduser().resolve()
+        self.models = ModelSetup(self.model_cache)
         self.token = secrets.token_urlsafe(22)
         self.video = None
         self.job = None
@@ -247,6 +243,7 @@ class Studio:
         with self.lock:
             return {
                 "updates": self.updater.snapshot() if self.updater else None,
+                "models": self.models.snapshot(),
                 "video": self.video_data(),
                 "job": self.job.snapshot() if self.job else None,
                 "batchPlan": self.batch_plan.snapshot() if self.batch_plan else None,
@@ -321,9 +318,18 @@ class Studio:
         return {**video["info"], "id": video["id"], "url": f"media/video/{video['id']}"}
 
     def _launch(self, job):
+        def run():
+            try:
+                job.run()
+            finally:
+                with self.lock:
+                    if self.job is None or self.job is job:
+                        self.models.set_busy(False)
+
         self._clear_job()
         self.job = job
-        job.thread = threading.Thread(target=job.run, daemon=True)
+        self.models.set_busy(job.action != "preview")
+        job.thread = threading.Thread(target=run, daemon=True)
         job.thread.start()
         return job.snapshot()
 
@@ -412,6 +418,7 @@ class Studio:
         return None
 
     def stop(self):
+        self.models.stop()
         if self.job:
             self.job.cancel()
             if self.job.thread and self.job.thread.is_alive():
@@ -499,6 +506,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(data)
             elif route == "api/session":
                 self.respond(studio.session())
+            elif route == "api/models":
+                self.respond(studio.models.snapshot())
             elif route == "api/updates" and studio.updater:
                 self.respond(studio.updater.snapshot())
             elif route == "api/job":
@@ -534,6 +543,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("The studio request has an invalid format.")
             if route == "api/open-video":
                 result = studio.open(data.get("path") if "path" in data else studio.dialog("video"))
+            elif route == "api/models":
+                result = studio.models.action(data.get("action"))
             elif route == "api/updates" and studio.updater:
                 result = studio.updater.action(data.get("action"))
             elif route == "api/batch-folder":

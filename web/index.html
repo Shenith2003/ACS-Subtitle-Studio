@@ -57,6 +57,9 @@
       </div>
       <button id="batch-back" aria-controls="editor-view" hidden><svg class="icon" aria-hidden="true"><use href="#ic-arrow"/></svg>Back to editor</button>
       <div class="window-actions">
+        <button id="models-open" class="subtle" aria-label="AI models" aria-expanded="false" aria-controls="models-panel" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#ic-chip"/></svg><span>Models</span>
+        </button>
         <button id="updates-open" class="subtle" aria-label="Updates" aria-haspopup="dialog" aria-controls="updates-dialog" hidden>
           <svg class="icon" aria-hidden="true"><use href="#ic-update"/></svg><span>Updates</span>
         </button>
@@ -64,6 +67,39 @@
       </div>
     </div>
   </header>
+
+  <section id="models-panel" aria-labelledby="models-status" hidden>
+    <div class="card models-card">
+      <div class="models-summary">
+        <div class="models-heading">
+          <h2 id="models-status" role="status"></h2>
+          <p class="muted" id="models-current"></p>
+        </div>
+        <div class="models-meter">
+          <div class="models-numbers">
+            <span id="models-count"></span>
+            <span id="models-size"></span>
+            <strong id="models-percent"></strong>
+          </div>
+          <progress id="models-progress" max="100" aria-label="Overall AI model download"></progress>
+        </div>
+        <div class="models-actions">
+          <button id="models-action"></button>
+          <button id="models-details" class="subtle" aria-expanded="false" aria-controls="models-list">Details</button>
+        </div>
+      </div>
+      <p class="muted" id="models-message" role="status" hidden></p>
+      <ul id="models-list" aria-label="AI model downloads" hidden></ul>
+      <template id="model-row">
+        <li>
+          <strong class="model-label"></strong>
+          <span class="model-state"></span>
+          <progress max="100"></progress>
+          <span class="model-size muted"></span>
+        </li>
+      </template>
+    </div>
+  </section>
 
   <dialog id="updates-dialog" aria-labelledby="updates-title">
     <div class="section-heading">
