@@ -43,10 +43,6 @@ def default_directory():
 
 
 def pick_file(mode, folder, name=""):
-    if mode == "updates":
-        from portable_updates import connect
-        print(json.dumps(connect(), ensure_ascii=True), flush=True)
-        return
     import tkinter
     from tkinter import filedialog
 
@@ -240,8 +236,6 @@ class Studio:
             cmd = [*command, "--pick", mode, folder, name]
             result = subprocess.run(cmd, capture_output=True, **FFMPEG_OPTIONS)
         if result.returncode:
-            if mode == "updates":
-                raise ValueError("Could not open the GitHub access dialog.")
             if mode == "folder":
                 raise ValueError("The folder picker is unavailable. Paste a folder path instead.")
             if mode == "video":
@@ -541,7 +535,7 @@ class Handler(BaseHTTPRequestHandler):
             if route == "api/open-video":
                 result = studio.open(data.get("path") if "path" in data else studio.dialog("video"))
             elif route == "api/updates" and studio.updater:
-                result = studio.updater.action(data.get("action"), studio.dialog)
+                result = studio.updater.action(data.get("action"))
             elif route == "api/batch-folder":
                 result = {"folder": studio.dialog("folder", initial=data.get("folder")) or ""}
             elif route == "api/batch-scan":

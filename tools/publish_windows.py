@@ -35,10 +35,9 @@ def publish(exe, tag, sha):
         "Python, FFmpeg and ffprobe are included. WebView2 Runtime is required. "
         "AI models are downloaded on first use.\n\n"
         "**Automatic updates on other PCs**\n\n"
-        "Open Updates and choose Connect GitHub on each Windows account. Use a fine-grained "
-        "token with read-only Contents access to this private repository. "
+        "Copy the EXE to a writable folder and open it. No GitHub account, token or setup is required. "
         "Newer stable releases download when Studio starts and install on normal exit. "
-        "For copies from v1.0.2 or earlier, download this EXE once to get the updater.\n\n"
+        "If you have v1.0.3 or earlier, replace the old EXE once to switch to public updates.\n\n"
         f"Built from commit {sha}.\n\nSHA-256 **{digest}**"
     )
     # A retry may find a draft left by an interrupted upload. Never replace a

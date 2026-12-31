@@ -79,16 +79,12 @@
       <p class="muted" id="updates-message"></p>
     </div>
     <div class="updates-settings">
-      <label class="checkbox"><input id="updates-enabled" type="checkbox">Automatically download updates</label>
-      <span class="muted" id="updates-version"></span>
+      <label class="checkbox"><input id="updates-enabled" type="checkbox" aria-describedby="updates-hint" checked>Automatically download updates</label>
+      <p class="muted" id="updates-hint"></p>
     </div>
-    <p class="muted" id="updates-setup">Connect once on this PC. Create a fine-grained GitHub token for the private repository
-      <strong>Shenith2003/ACS-Subtitle-Studio</strong> only. Set <strong>Contents</strong> to <strong>Read-only</strong>.
-      Studio saves the token in Windows Credential Manager.</p>
     <p id="updates-error" role="alert" hidden></p>
     <div class="updates-actions">
-      <button id="updates-disconnect" class="subtle">Disconnect</button>
-      <button id="updates-connect" class="primary">Connect GitHub</button>
+      <span class="muted" id="updates-version"></span>
       <button id="updates-check" class="primary">Check now</button>
     </div>
   </dialog>

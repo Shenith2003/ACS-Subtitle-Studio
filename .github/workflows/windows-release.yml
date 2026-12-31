@@ -60,9 +60,7 @@ jobs:
           node --check web\batch.js || exit /b 1
           .venv\Scripts\python.exe -B tests\check_standalone.py "dist\ACS Subtitle Studio.exe"
 
-      - name: Verify portable updates against the previous GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify anonymous portable updates from the previous public release
         run: python -B -m tools.check_portable_update
 
       - name: Publish the verified EXE

@@ -45,8 +45,6 @@ function setupUpdates(initial) {
   const dialog = $("updates-dialog");
   const open = $("updates-open");
   const toggle = $("updates-enabled");
-  const connect = $("updates-connect");
-  const disconnect = $("updates-disconnect");
   const check = $("updates-check");
   const error = $("updates-error");
   let status = initial;
@@ -55,10 +53,10 @@ function setupUpdates(initial) {
   let request = 0;
 
   function render() {
-    const {version, state, enabled, connected, latest, percent, message} = status;
+    const {version, state, enabled, latest, percent, message} = status;
     const active = state === "checking" || state === "downloading";
     const title = {
-      setup: "Set up automatic updates", checking: "Checking for updates…", current: "Studio is up to date",
+      checking: "Checking for updates…", current: "Studio is up to date",
       downloading: "Downloading " + (latest || "update"), ready: (latest || "Update") + " ready to install",
       disabled: "Automatic updates are off", error: "Update unavailable"
     }[state] || "App updates";
@@ -78,13 +76,13 @@ function setupUpdates(initial) {
     $("updates-percent").textContent = !progress.hidden && Number.isFinite(percent) ? Math.round(progress.value) + "%" : "";
     toggle.checked = enabled;
     toggle.disabled = pending;
-    $("updates-setup").hidden = connected;
-    connect.hidden = connected;
-    disconnect.hidden = check.hidden = !connected;
-    connect.disabled = disconnect.disabled = pending;
+    $("updates-hint").hidden = active || state === "ready";
+    $("updates-hint").textContent = enabled
+      ? "Studio checks GitHub when it opens and installs downloaded updates when you close it."
+      : "Use Check now to download an available update without turning on automatic updates.";
     check.disabled = pending || active || state === "ready";
     clearTimeout(timer);
-    if (!pending && (active || (enabled && connected && state !== "ready"))) {
+    if (!pending && (active || (enabled && state !== "ready"))) {
       timer = setTimeout(() => refresh(), active ? 1500 : 60000);
     }
   }
@@ -123,10 +121,6 @@ function setupUpdates(initial) {
   $("updates-close").addEventListener("click", () => dialog.close());
   toggle.addEventListener("change", () => refresh(toggle.checked ? "enable" : "disable"));
   check.addEventListener("click", () => refresh("check"));
-  connect.addEventListener("click", () => refresh("connect"));
-  disconnect.addEventListener("click", () => {
-    if (confirm("Disconnect GitHub and remove the saved update token from this PC?")) refresh("disconnect");
-  });
 }
 
 function notify(message, error = false) {

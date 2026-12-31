@@ -21,11 +21,9 @@ class PortableUpdateTests(unittest.TestCase):
         self.asset = dict(id=123, name=updates.ASSET, state="uploaded", size=len(self.binary),
                           digest="sha256:" + hashlib.sha256(self.binary).hexdigest())
         self.release = dict(tag_name="v1.0.10", draft=False, prerelease=False, assets=[self.asset])
-        self.token = self.enterContext(patch.object(updates.credentials, "read_token", return_value="test-token"))
         self.http = self.enterContext(patch.object(updates, "request", side_effect=self.response))
 
-    def response(self, path, token, binary=False):
-        self.assertEqual(token, "test-token")
+    def response(self, path, binary=False):
         if binary:
             self.assertEqual(path, "/assets/123")
             return io.BytesIO(self.binary)
@@ -41,7 +39,8 @@ class PortableUpdateTests(unittest.TestCase):
         self.updater.worker.join(timeout=5)
         self.assertFalse(self.updater.worker.is_alive())
         status = self.updater.snapshot()
-        self.assertNotIn("test-token", json.dumps(status))
+        self.assertNotIn("connected", status)
+        self.assertNotEqual(status["state"], "setup")
         return status["state"]
 
     @unittest.skipUnless(os.name == "nt", "Windows ReplaceFileW")
@@ -56,17 +55,21 @@ class PortableUpdateTests(unittest.TestCase):
         self.assertEqual(self.open(), "current")
         self.assertFalse(self.updater.backup.exists())
 
-    def test_no_access_or_disabled_does_not_contact_github(self):
-        self.token.return_value = ""
-        self.assertEqual(self.open(), "setup")
-        self.updater.action("disable", None)
+    def test_fresh_copy_automatically_checks_and_downloads(self):
+        self.assertEqual(self.open(), "ready")
+        self.assertTrue(self.updater.snapshot()["enabled"])
+        self.assertEqual(self.updater.snapshot()["latest"], "v1.0.10")
+        self.assertEqual(self.http.call_count, 2)
+        self.updater.action("disable")
         self.assertEqual(self.wait(), "disabled")
-        self.token.return_value = "test-token"
+
+    def test_disabled_does_not_contact_github(self):
+        (self.root / "updates-disabled").touch()
         self.assertEqual(self.open(), "disabled")
         self.http.assert_not_called()
-        self.updater.action("enable", None)
+        self.updater.action("enable")
         self.assertEqual(self.wait(), "ready")
-        self.updater.action("disable", None)
+        self.updater.action("disable")
         self.assertEqual(self.wait(), "disabled")
         self.assertFalse(self.updater.pending)
         self.assertEqual(self.exe.read_bytes(), b"original")
@@ -104,7 +107,7 @@ class PortableUpdateTests(unittest.TestCase):
             self.updater = updates.Updater(self.exe, "v1.0.9", self.root)
             self.assertTrue(entered.wait(timeout=5))
             first = self.updater.worker
-            self.updater.action("disable", None)
+            self.updater.action("disable")
             resume.set()
             first.join(timeout=5)
             self.assertEqual(self.wait(), "disabled")
@@ -119,21 +122,30 @@ class PortableUpdateTests(unittest.TestCase):
             self.updater.finish()
         self.assertEqual(self.exe.read_bytes(), b"user file")
 
-    def test_bad_access_never_persists_token(self):
-        with patch.object(updates.credentials, "prompt_token", return_value="test-token"), \
-                patch.object(updates.credentials, "save_token") as save:
-            self.http.side_effect = updates.UpdateError(updates.NO_ACCESS)
-            self.assertEqual(updates.connect(), updates.NO_ACCESS)
-            save.assert_not_called()
+    def test_offline_check_keeps_the_app_and_manual_retry_works(self):
+        self.http.side_effect = OSError("offline")
+        self.assertEqual(self.open(), "error")
+        self.assertEqual(self.exe.read_bytes(), b"original")
+        self.http.side_effect = self.response
+        self.release["tag_name"] = "v1.0.9"
+        self.updater.action("check")
+        self.assertEqual(self.wait(), "current")
 
-    def test_asset_redirect_strips_authorization_and_requires_github_https(self):
+    def test_old_login_actions_are_rejected(self):
+        self.release["tag_name"] = "v1.0.9"
+        self.assertEqual(self.open(), "current")
+        for action in ("connect", "disconnect"):
+            with self.assertRaises(ValueError):
+                self.updater.action(action)
+
+    def test_metadata_and_download_are_anonymous_and_require_github_https(self):
         with patch.object(urllib.request, "build_opener") as factory:
-            # Test the actual request constructor without network access.
-            factory.return_value.open.return_value = io.BytesIO()
-            with patch.object(updates, "request", self.actual_request):
-                updates.request("/assets/123", "test-token", binary=True)
-            req = factory.return_value.open.call_args.args[0]
-            self.assertEqual(req.get_header("Authorization"), "Bearer test-token")
+            for path, binary in (("/latest", False), ("/assets/123", True)):
+                self.actual_request(path, binary=binary)
+                req = factory.return_value.open.call_args.args[0]
+                self.assertEqual(req.full_url, updates.API + path)
+                self.assertFalse(req.has_header("Authorization"))
+                self.assertFalse(req.has_header("Cookie"))
             redirect = updates.AssetRedirect()
             safe = redirect.redirect_request(req, Mock(), 302, "", {}, "https://release-assets.githubusercontent.com/a")
             self.assertFalse(safe.has_header("Authorization"))

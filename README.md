@@ -4,7 +4,7 @@ Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක�
 
 ## Standalone EXE එකෙන් open කරන්න
 
-[අලුත්ම Windows release එක](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest) වෙත ගිහින් **Assets** යටතේ **ACS-Subtitle-Studio.exe** download කරන්න. Private repository එකට access තියෙන GitHub account එකෙන් sign in වෙන්න.
+[අලුත්ම Windows EXE එක download කරන්න](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest/download/ACS-Subtitle-Studio.exe). GitHub account එකක් හෝ token එකක් අවශ්‍ය නැහැ.
 
 **ACS Subtitle Studio.exe** double-click කරන්න. Windows 11 x64 PC එකකට ගෙනියන්න ඒ file එක විතරක් copy කරන්න. Python, FFmpeg, ffprobe සහ editor එක EXE එක ඇතුළේ තියෙනවා. Project folder එක අවශ්‍ය නැහැ. Microsoft Edge WebView2 Runtime එක PC එකේ තියෙන්න ඕන. Open කරන විට තාවකාලික files සූදානම් වෙන්න තත්පර කිහිපයක් ගත වෙනවා.
 
@@ -12,12 +12,13 @@ AI models වෙනම `%LOCALAPPDATA%\ACS-Subtitle-Studio\models` තුළ ත
 
 ## වෙනත් PC එකක Automatic Updates
 
-`v1.0.2` හෝ ඊට පරණ EXE එකක් තියෙනවා නම් [අලුත්ම release එක](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest) එක වතාවක් download කරලා කලින් EXE එක වෙනුවට තබන්න. EXE එක තියෙන folder එකට files ලියන්න පුළුවන් වෙන්න ඕන.
+`v1.0.3` හෝ ඊට පරණ EXE එකක් තියෙනවා නම් [අලුත්ම release එක](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest) එක වතාවක් copy කරන්න. EXE එක තබන්නෙ ඔයාට files ලියන්න පුළුවන් folder එකකයි. අලුත් EXE එක කලින් save කළ GitHub token කියවන්නේ නැහැ.
 
-1. ඒ PC එකේ Studio එක ඇරලා **Updates → Connect GitHub** තෝරන්න. Git, GitHub CLI හෝ project එක අවශ්‍ය නැහැ.
-2. **Create token on GitHub** තෝරලා මේ private repository එකට access තියෙන account එකෙන් sign in වෙන්න. [Fine-grained token එකක් හදන විදිහ](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) බලන්න. **Only select repositories** යටතේ `Shenith2003/ACS-Subtitle-Studio` පමණක් තෝරන්න. **Contents → Read-only** දෙන්න. Expiration date එකක් තෝරන්න.
-3. Token එක Windows dialog එකට පමණක් paste කරලා **Connect** ඔබන්න. එය ඒ PC එකේ Windows user account එකේ Credential Manager එකට save වෙනවා. Token එක වෙන අයට යවන්න එපා. කල් ඉකුත් වුණාම **Disconnect** කරලා අලුත් token එකෙන් නැවත connect වෙන්න.
-4. **Automatically download updates** සක්‍රියව තියෙන විට Studio එක ඇරෙන හැම වතාවකම අලුත් stable release එකක් තිබේද බලනවා. **Check now** මගින් අතින් බලන්නත් පුළුවන්. Download එක සම්පූර්ණ වෙලා SHA-256 පරීක්ෂාව සමත් වුණාම **Ready to install** පෙන්වනවා. වැඩ save කරලා සාමාන්‍ය විදිහට Studio එක වහන්න. ඊළඟ වතාවේ ඒ EXE එකම අලුත් version එකෙන් ඇරෙනවා.
+1. EXE එක double-click කරන්න. මුල් වතාවේ ඉඳන්ම Studio එක ඇරෙන විට GitHub එකේ අලුත් stable release එකක් තිබේද බලනවා. තියෙනවා නම් ඒක පසුබිමේ download වෙනවා.
+2. **Updates** තුළින් download එකේ ප්‍රගතිය සහ දැනට තියෙන version එක බලන්න පුළුවන්. Download එකේ ප්‍රමාණය සහ SHA-256 අගය තහවුරු කළාම **Ready to install** පෙන්වනවා.
+3. වැඩ අවසන් කරලා වෙනස්කම් save කළාට පස්සේ Studio එක වහන්න. ඊළඟ වතාවේ ඒ EXE එකම අලුත් version එකෙන් ඇරෙනවා.
+
+**Updates → Automatically download updates** මගින් updates නවත්වන්න හෝ නැවත සක්‍රිය කරන්න පුළුවන්. කලින් updates නවත්වලා තිබුණා නම් ඒ තේරීම එහෙමම තියෙනවා. **Check now** ඕනෑම වෙලාවක භාවිතා කරන්න පුළුවන්.
 
 Download එක අතරමග වහලා දැම්මොත් ඊළඟ වතාවේ නැවත උත්සාහ කරනවා. Offline වුණත් Studio එක ඇරෙනවා. කලින් EXE එකේ තාවකාලික backup එක ඊළඟ ආරම්භයේදී පිරිසිදු කරනවා.
 

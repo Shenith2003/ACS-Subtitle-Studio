@@ -2,7 +2,6 @@
 
 import ctypes
 import hashlib
-import http.client
 import json
 import os
 import re
@@ -13,12 +12,9 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import update_credentials as credentials
-
 
 API = "https://api.github.com/repos/Shenith2003/ACS-Subtitle-Studio/releases"
 ASSET = "ACS-Subtitle-Studio.exe"
-NO_ACCESS = "GitHub access failed. Disconnect and reconnect with a valid token for this repository."
 
 
 class UpdateError(Exception):
@@ -36,19 +32,17 @@ class AssetRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def request(path, token, binary=False):
+def request(path, binary=False):
     req = urllib.request.Request(API + path, headers={
         "User-Agent": "ACS-Subtitle-Studio",
         "Accept": "application/octet-stream" if binary else "application/vnd.github+json",
     })
-    # The signed asset URL is served by a different host. Only the API gets the token.
-    req.add_unredirected_header("Authorization", "Bearer " + token)
     try:
         return urllib.request.build_opener(AssetRedirect).open(req, timeout=45 if binary else 15)
     except urllib.error.HTTPError as exc:
         exc.close()
-        if exc.code in (401, 403, 404):
-            raise UpdateError(NO_ACCESS) from None
+        if exc.code in (403, 429):
+            raise UpdateError("GitHub temporarily limited update requests. Try again later.") from None
         raise UpdateError("GitHub could not serve this release. Try again later.") from None
 
 
@@ -58,8 +52,8 @@ def version_number(tag):
     return tuple(map(int, tag[1:].split(".")))
 
 
-def latest(token):
-    with request("/latest", token) as response:
+def latest():
+    with request("/latest") as response:
         data = json.loads(response.read(2_000_000))
     version_number(data["tag_name"])
     if data["draft"] or data["prerelease"]:
@@ -72,10 +66,10 @@ def latest(token):
     raise UpdateError("The release has no verifiable Windows EXE.")
 
 
-def download(asset, token, output, progress):
+def download(asset, output, progress):
     digest = hashlib.sha256()
     size = 0
-    with request(f"/assets/{asset['id']}", token, binary=True) as response:
+    with request(f"/assets/{asset['id']}", binary=True) as response:
         while chunk := response.read(1024 * 1024):
             size += len(chunk)
             if size > asset["size"] or (size == len(chunk) and not chunk.startswith(b"MZ")):
@@ -85,21 +79,6 @@ def download(asset, token, output, progress):
             output.write(chunk)
     if size != asset["size"] or "sha256:" + digest.hexdigest() != asset["digest"]:
         raise UpdateError("Download verification failed. Your installed version is unchanged.")
-
-
-def connect():
-    # Runs only in the native picker subprocess. No token in argv, IPC or WebView.
-    token = credentials.prompt_token()
-    if not token:
-        return False
-    try:
-        latest(token)
-        credentials.save_token(token)
-    except UpdateError as error:
-        return str(error)
-    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
-        return "Could not verify or save access. Check your connection and Windows Credential Manager."
-    return True
 
 
 def file_digest(path):
@@ -129,8 +108,8 @@ class Updater:
         self.pending = None
         self.worker = None
         self.generation = 0
-        self.status = dict(version=version, state="setup", enabled=not self.paused.exists(),
-                           connected=False, latest="", percent=None, message="")
+        self.status = dict(version=version, state="checking", enabled=not self.paused.exists(),
+                           latest="", percent=None, message="")
         self.start()
 
     def snapshot(self):
@@ -147,20 +126,12 @@ class Updater:
             self.worker = threading.Thread(target=self.check, args=(self.generation, manual), daemon=True)
             self.worker.start()
 
-    def action(self, action, prompt):
-        if action == "connect":
-            result = prompt("updates")
-            if result is not True:
-                if result:
-                    raise ValueError(result)
-                return self.snapshot()
+    def action(self, action):
         with self.lock:
-            if action == "disconnect":
-                credentials.delete_token()
-            elif action == "disable":
+            if action == "disable":
                 self.paused.parent.mkdir(exist_ok=True, parents=True)
                 self.paused.touch()
-            elif action in ("enable", "connect"):
+            elif action == "enable":
                 self.paused.unlink(missing_ok=True)
             elif action != "check":
                 raise ValueError("Unknown update action.")
@@ -188,15 +159,10 @@ class Updater:
                 self.cleanup()
             except (OSError, ValueError):
                 pass  # A second Studio window may still be using the previous version.
-            token = credentials.read_token()
-            report(connected=bool(token))
             if not manual and self.paused.exists():
                 report(state="disabled")
                 return
-            if not token:
-                report(state="setup")
-                return
-            tag, asset = latest(token)
+            tag, asset = latest()
             if version_number(tag) <= version_number(self.version):
                 report(state="current", latest=tag)
                 return
@@ -208,7 +174,7 @@ class Updater:
                 stream = tempfile.TemporaryFile(dir=self.target.parent)
             except OSError:
                 raise UpdateError("Move the EXE to a writable folder to update it.") from None
-            download(asset, token, stream, lambda n: report(percent=n))
+            download(asset, stream, lambda n: report(percent=n))
             with self.lock:
                 report(state="ready", percent=100)
                 self.pending = (stream, asset["digest"])
