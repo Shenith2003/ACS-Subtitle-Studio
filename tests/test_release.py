@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import publish_windows as windows
+from tools import refresh_desktop as desktop
 
 
 class ReleaseTests(unittest.TestCase):
@@ -60,3 +61,33 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "another commit"):
             windows.publish(self.exe, self.tag, "c" * 40)
         self.assertTrue(all(cmd[1] in {"list", "view"} for cmd in self.commands))
+
+
+class DesktopRefreshTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.target = root / "Desktop copy.exe"
+        self.target.write_bytes(b"previous")
+        self.download = root / windows.ASSET
+        self.download.write_bytes(b"new")
+        self.expected = desktop.digest(self.download)
+        self.command = self.enterContext(patch.object(desktop, "command"))
+        self.command.side_effect = [desktop.digest(self.target), "head", "saved"]
+
+    def test_verified_download_replaces_registered_file(self):
+        with patch("builtins.print"):
+            desktop.install(self.target, self.download, self.expected, "head")
+        self.assertEqual(self.target.read_bytes(), b"new")
+        self.command.assert_called_with("git", "config", "--local", "acs.desktopDigest", self.expected)
+
+    def test_newer_commit_supersedes_pending_download(self):
+        desktop.install(self.target, self.download, self.expected, "older")
+        self.assertEqual(self.target.read_bytes(), b"previous")
+
+    def test_do_not_overwrite_a_changed_file_or_use_a_bad_download(self):
+        with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+            desktop.install(self.target, self.download, "invalid", "head")
+        self.target.write_bytes(b"independent edit")
+        with self.assertRaisesRegex(RuntimeError, "changed independently"):
+            desktop.install(self.target, self.download, self.expected, "head")
+        self.assertEqual(self.target.read_bytes(), b"independent edit")

@@ -11,7 +11,8 @@ from subtitles import load_srt
 
 class BatchQueueTests(unittest.TestCase):
     def setUp(self):
-        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Windows runners can expose TEMP through an 8.3 alias such as RUNNER~1.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.folder = root / "Season 1"
         self.subs = self.folder / "Subtitles"
         self.subs.mkdir(parents=True)

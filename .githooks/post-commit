@@ -11,3 +11,8 @@ if ! GIT_TERMINAL_PROMPT=0 git push origin "$ref:$ref"; then
     echo "Check the error above and retry the push before reporting completion." >&2
     exit 1
 fi
+
+# Only a checkout with an explicitly registered desktop EXE follows releases.
+if [ "$ref" = refs/heads/main ] && git config --local --get acs.desktopPath >/dev/null; then
+    .venv/Scripts/python.exe -B -m tools.refresh_desktop --background "$(git rev-parse HEAD)"
+fi

@@ -83,6 +83,8 @@ Timing ගැන විශ්වාසයක් නැත්නම් **Review**
 
 GitHub එකේ `main` branch එකට push කළ විට [Windows release](https://github.com/Shenith2003/ACS-Subtitle-Studio/actions/workflows/windows-release.yml) workflow එක EXE එක build කරලා tests දුවනවා. Tests සමත් වුණාම GitHub එකට upload කරපු file එකේ ප්‍රමාණය සහ SHA-256 අගය පරීක්ෂා කරලා අලුත් version එක publish කරනවා. අසාර්ථක වුණොත් Actions එකේ ඒ run එකේ log බලලා **Re-run failed jobs** භාවිතා කරන්න පුළුවන්.
 
+මේ workspace එකේ desktop EXE එක සඳහා local Git config තුළ `acs.desktopPath` සහ `acs.desktopDigest` සකසා තියෙනවා. මෙහි `main` එකට commit කළාම post-commit hook එක GitHub release එක පළ වෙනතුරු පැයක් දක්වා රැඳී ඉඳලා ඒ version එක download කරනවා. අලුත් EXE එක සහ කලින් EXE එක පරීක්ෂා කරලා, app එක විවෘතව තිබුණොත් වැහෙනකම් පැය 24ක් දක්වා රැඳී ඉන්නවා. Log එක `.local-check/desktop-update.log` තුළ බලන්න. වෙනත් PC එකකට copy කළ EXE එක update කරගන්න අලුත්ම release එකෙන් file එක බාගන්න.
+
 PC එකේම build කරන්නත් පුළුවන්.
 
 1. Project එක වෙනස් කළාට පස්සේ එහි `.venv` එක තවම නැත්නම් **Start-ACS-Studio.cmd** එක පාරක් run කරන්න. Build කරන PC එකේ FFmpeg සහ ffprobe තිබිය යුතුයි.
