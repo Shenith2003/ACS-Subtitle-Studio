@@ -29,7 +29,12 @@ def install(target, candidate, expected, sha):
         raise RuntimeError("Downloaded EXE checksum mismatch")
     previous = command("git", "config", "--local", "--get", "acs.desktopDigest")
     original = target.stat()
-    if digest(target) != previous:
+    current = digest(target)
+    if current == expected:
+        # The portable updater may have installed this same release on exit.
+        command("git", "config", "--local", "acs.desktopDigest", expected)
+        return
+    if current != previous:
         raise RuntimeError("Desktop file changed independently. Leaving it untouched.")
     # Windows may lock the running EXE. Leave the app and any active jobs alone.
     deadline = time.monotonic() + 24 * 3600
@@ -37,6 +42,9 @@ def install(target, candidate, expected, sha):
         if command("git", "rev-parse", "refs/heads/main") != sha:
             return
         if target.stat().st_mtime_ns != original.st_mtime_ns:
+            if digest(target) == expected:
+                command("git", "config", "--local", "acs.desktopDigest", expected)
+                return
             raise RuntimeError("Desktop file changed while waiting")
         try:
             candidate.replace(target)

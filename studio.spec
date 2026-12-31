@@ -1,5 +1,6 @@
 # Build on Windows x64 with PyInstaller. All inputs are explicit to exclude local
 # clips, subtitles, model caches, logs and credentials from the executable.
+import os
 import sys
 from pathlib import Path
 
@@ -18,6 +19,11 @@ if not dependencies_installed():
 
 assets = [(str(root / "web" / name), "web") for name, _ in ASSETS.values()]
 assets.append((str(ICON), "web"))
+if os.environ.get("GITHUB_RUN_NUMBER"):
+    number = int(os.environ["GITHUB_RUN_NUMBER"])
+    version_file = Path(workpath) / "release-version.txt"
+    version_file.write_text(f"v1.0.{number}", encoding="ascii")
+    assets.append((str(version_file), "."))
 for name in ("ffmpeg", "ffprobe"):
     program = Path(tool(name))
     assets.append((str(program), "."))

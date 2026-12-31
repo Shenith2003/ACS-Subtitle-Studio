@@ -43,6 +43,10 @@ def default_directory():
 
 
 def pick_file(mode, folder, name=""):
+    if mode == "updates":
+        from portable_updates import connect
+        print(json.dumps(connect(), ensure_ascii=True), flush=True)
+        return
     import tkinter
     from tkinter import filedialog
 
@@ -225,6 +229,7 @@ class Studio:
         self.serial = 0
         self.lock = threading.RLock()
         self.picker_lock = threading.Lock()
+        self.updater = None
 
     def dialog(self, mode, name="", initial=""):
         with self.picker_lock:
@@ -235,6 +240,8 @@ class Studio:
             cmd = [*command, "--pick", mode, folder, name]
             result = subprocess.run(cmd, capture_output=True, **FFMPEG_OPTIONS)
         if result.returncode:
+            if mode == "updates":
+                raise ValueError("Could not open the GitHub access dialog.")
             if mode == "folder":
                 raise ValueError("The folder picker is unavailable. Paste a folder path instead.")
             if mode == "video":
@@ -245,6 +252,7 @@ class Studio:
     def session(self):
         with self.lock:
             return {
+                "updates": self.updater.snapshot() if self.updater else None,
                 "video": self.video_data(),
                 "job": self.job.snapshot() if self.job else None,
                 "batchPlan": self.batch_plan.snapshot() if self.batch_plan else None,
@@ -497,6 +505,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(data)
             elif route == "api/session":
                 self.respond(studio.session())
+            elif route == "api/updates" and studio.updater:
+                self.respond(studio.updater.snapshot())
             elif route == "api/job":
                 self.respond(studio.job.snapshot() if studio.job else None)
             elif route == "api/result":
@@ -530,6 +540,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("The studio request has an invalid format.")
             if route == "api/open-video":
                 result = studio.open(data.get("path") if "path" in data else studio.dialog("video"))
+            elif route == "api/updates" and studio.updater:
+                result = studio.updater.action(data.get("action"), studio.dialog)
             elif route == "api/batch-folder":
                 result = {"folder": studio.dialog("folder", initial=data.get("folder")) or ""}
             elif route == "api/batch-scan":
@@ -588,11 +600,18 @@ def main():
                     server.serve_forever()
                 else:
                     from desktop import run_window
+                    version = ROOT / "release-version.txt"
+                    if FROZEN and version.is_file():
+                        from portable_updates import Updater
+                        settings = Path(os.environ["LOCALAPPDATA"]) / "ACS-Subtitle-Studio"
+                        studio.updater = Updater(Path(sys.executable), version.read_text(encoding="ascii").strip(), settings)
                     run_window(server, url)
             except KeyboardInterrupt:
                 pass
             finally:
                 studio.stop()
+            if studio.updater:
+                studio.updater.finish()
 
 
 if __name__ == "__main__":

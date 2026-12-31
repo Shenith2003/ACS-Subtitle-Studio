@@ -41,6 +41,94 @@ async function api(route, payload) {
   return data;
 }
 
+function setupUpdates(initial) {
+  const dialog = $("updates-dialog");
+  const open = $("updates-open");
+  const toggle = $("updates-enabled");
+  const connect = $("updates-connect");
+  const disconnect = $("updates-disconnect");
+  const check = $("updates-check");
+  const error = $("updates-error");
+  let status = initial;
+  let timer;
+  let pending = false;
+  let request = 0;
+
+  function render() {
+    const {version, state, enabled, connected, latest, percent, message} = status;
+    const active = state === "checking" || state === "downloading";
+    const title = {
+      setup: "Set up automatic updates", checking: "Checking for updates…", current: "Studio is up to date",
+      downloading: "Downloading " + (latest || "update"), ready: (latest || "Update") + " ready to install",
+      disabled: "Automatic updates are off", error: "Update unavailable"
+    }[state] || "App updates";
+    dialog.dataset.state = open.dataset.state = state;
+    open.title = "Updates · " + title;
+    open.setAttribute("aria-label", open.title);
+    $("updates-version").textContent = "Installed " + version;
+    if ($("updates-status").textContent !== title) $("updates-status").textContent = title;
+    $("updates-message").textContent = state === "ready"
+      ? "Save your edits and close Studio when you finish. The update will install on exit."
+      : message;
+    $("updates-message").hidden = !$("updates-message").textContent;
+    const progress = $("updates-progress");
+    progress.hidden = state !== "downloading";
+    if (Number.isFinite(percent)) progress.value = percent;
+    else progress.removeAttribute("value");
+    $("updates-percent").textContent = !progress.hidden && Number.isFinite(percent) ? Math.round(progress.value) + "%" : "";
+    toggle.checked = enabled;
+    toggle.disabled = pending;
+    $("updates-setup").hidden = connected;
+    connect.hidden = connected;
+    disconnect.hidden = check.hidden = !connected;
+    connect.disabled = disconnect.disabled = pending;
+    check.disabled = pending || active || state === "ready";
+    clearTimeout(timer);
+    if (!pending && (active || (enabled && connected && state !== "ready"))) {
+      timer = setTimeout(() => refresh(), active ? 1500 : 60000);
+    }
+  }
+
+  async function refresh(action) {
+    if (pending) return;
+    const id = ++request;
+    if (action) {
+      pending = true;
+      render();
+    }
+    try {
+      const response = await api("updates", action ? {action} : undefined);
+      // A background read may finish after the user has changed a setting.
+      if (id !== request) return;
+      status = response;
+      error.hidden = true;
+    } catch (problem) {
+      if (id !== request) return;
+      error.textContent = problem.message;
+      error.hidden = false;
+    } finally {
+      if (id === request) {
+        pending = false;
+        render();
+      }
+    }
+  }
+
+  render();
+  open.hidden = false;
+  open.addEventListener("click", () => {
+    dialog.showModal();
+    refresh();
+  });
+  $("updates-close").addEventListener("click", () => dialog.close());
+  toggle.addEventListener("change", () => refresh(toggle.checked ? "enable" : "disable"));
+  check.addEventListener("click", () => refresh("check"));
+  connect.addEventListener("click", () => refresh("connect"));
+  disconnect.addEventListener("click", () => {
+    if (confirm("Disconnect GitHub and remove the saved update token from this PC?")) refresh("disconnect");
+  });
+}
+
 function notify(message, error = false) {
   const notice = $("toast");
   clearTimeout(noticeTimer);
@@ -845,7 +933,7 @@ video.addEventListener("error", () => {
   updateControls();
 });
 document.addEventListener("keydown", event => {
-  if ($("editor-view").hidden || $("path-dialog").open) return;
+  if ($("editor-view").hidden || $("path-dialog").open || $("updates-dialog").open) return;
   if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
   if (event.code === "Space" && !event.target.closest("button, summary")) playback();
   else if (event.code === "ArrowLeft") seekTo(video.currentTime - 5);
@@ -877,6 +965,7 @@ $("exit").addEventListener("click", async () => {
 window.addEventListener("DOMContentLoaded", async () => {
   try {
     const state = await api("session");
+    if (state.updates) setupUpdates(state.updates);
     if (state.video) setVideo(state.video);
     if (state.batchPlan) Batch.restore(state.batchPlan);
     if (state.batchJob) Batch.progress(state.batchJob);

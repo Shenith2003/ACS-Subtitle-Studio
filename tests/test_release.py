@@ -84,6 +84,12 @@ class DesktopRefreshTests(unittest.TestCase):
         desktop.install(self.target, self.download, self.expected, "older")
         self.assertEqual(self.target.read_bytes(), b"previous")
 
+    def test_portable_copy_already_updated_is_recognized(self):
+        self.target.write_bytes(self.download.read_bytes())
+        desktop.install(self.target, self.download, self.expected, "head")
+        self.assertTrue(self.download.exists())
+        self.command.assert_called_with("git", "config", "--local", "acs.desktopDigest", self.expected)
+
     def test_do_not_overwrite_a_changed_file_or_use_a_bad_download(self):
         with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
             desktop.install(self.target, self.download, "invalid", "head")

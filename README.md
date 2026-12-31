@@ -10,6 +10,17 @@ Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක�
 
 AI models වෙනම `%LOCALAPPDATA%\ACS-Subtitle-Studio\models` තුළ තැන්පත් වෙනවා. කලින් download කරපු models ඒ Windows account එකේම නැවත භාවිතා කරනවා. අලුත් PC එකක භාවිතා කරන model එක මුල් වතාවේ download කරන්න internet අවශ්‍යයි. Offline භාවිතයට කලින් download කළ `models` folder එකත් ඒ PC එකේ එම ස්ථානයට copy කරන්න පුළුවන්.
 
+## වෙනත් PC එකක Automatic Updates
+
+`v1.0.2` හෝ ඊට පරණ EXE එකක් තියෙනවා නම් [අලුත්ම release එක](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest) එක වතාවක් download කරලා කලින් EXE එක වෙනුවට තබන්න. EXE එක තියෙන folder එකට files ලියන්න පුළුවන් වෙන්න ඕන.
+
+1. ඒ PC එකේ Studio එක ඇරලා **Updates → Connect GitHub** තෝරන්න. Git, GitHub CLI හෝ project එක අවශ්‍ය නැහැ.
+2. **Create token on GitHub** තෝරලා මේ private repository එකට access තියෙන account එකෙන් sign in වෙන්න. [Fine-grained token එකක් හදන විදිහ](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) බලන්න. **Only select repositories** යටතේ `Shenith2003/ACS-Subtitle-Studio` පමණක් තෝරන්න. **Contents → Read-only** දෙන්න. Expiration date එකක් තෝරන්න.
+3. Token එක Windows dialog එකට පමණක් paste කරලා **Connect** ඔබන්න. එය ඒ PC එකේ Windows user account එකේ Credential Manager එකට save වෙනවා. Token එක වෙන අයට යවන්න එපා. කල් ඉකුත් වුණාම **Disconnect** කරලා අලුත් token එකෙන් නැවත connect වෙන්න.
+4. **Automatically download updates** සක්‍රියව තියෙන විට Studio එක ඇරෙන හැම වතාවකම අලුත් stable release එකක් තිබේද බලනවා. **Check now** මගින් අතින් බලන්නත් පුළුවන්. Download එක සම්පූර්ණ වෙලා SHA-256 පරීක්ෂාව සමත් වුණාම **Ready to install** පෙන්වනවා. වැඩ save කරලා සාමාන්‍ය විදිහට Studio එක වහන්න. ඊළඟ වතාවේ ඒ EXE එකම අලුත් version එකෙන් ඇරෙනවා.
+
+Download එක අතරමග වහලා දැම්මොත් ඊළඟ වතාවේ නැවත උත්සාහ කරනවා. Offline වුණත් Studio එක ඇරෙනවා. කලින් EXE එකේ තාවකාලික backup එක ඊළඟ ආරම්භයේදී පිරිසිදු කරනවා.
+
 ## Project folder එකෙන් open කරන්න
 
 1. ZIP එක සම්පූර්ණයෙන් extract කරලා **Start-ACS-Studio.cmd** double-click කරන්න. Studio එක වෙනම Windows desktop window එකක ඇරෙනවා. පළමු වතාවේදී desktop එකට අවශ්‍ය pywebview package එක install කරන්න internet අවශ්‍යයි. Setup එකෙන් පස්සේ console එක ඉබේම වැහෙනවා.
@@ -83,12 +94,12 @@ Timing ගැන විශ්වාසයක් නැත්නම් **Review**
 
 GitHub එකේ `main` branch එකට push කළ විට [Windows release](https://github.com/Shenith2003/ACS-Subtitle-Studio/actions/workflows/windows-release.yml) workflow එක EXE එක build කරලා tests දුවනවා. Tests සමත් වුණාම GitHub එකට upload කරපු file එකේ ප්‍රමාණය සහ SHA-256 අගය පරීක්ෂා කරලා අලුත් version එක publish කරනවා. අසාර්ථක වුණොත් Actions එකේ ඒ run එකේ log බලලා **Re-run failed jobs** භාවිතා කරන්න පුළුවන්.
 
-මේ workspace එකේ desktop EXE එක සඳහා local Git config තුළ `acs.desktopPath` සහ `acs.desktopDigest` සකසා තියෙනවා. මෙහි `main` එකට commit කළාම post-commit hook එක GitHub release එක පළ වෙනතුරු පැයක් දක්වා රැඳී ඉඳලා ඒ version එක download කරනවා. අලුත් EXE එක සහ කලින් EXE එක පරීක්ෂා කරලා, app එක විවෘතව තිබුණොත් වැහෙනකම් පැය 24ක් දක්වා රැඳී ඉන්නවා. Log එක `.local-check/desktop-update.log` තුළ බලන්න. වෙනත් PC එකකට copy කළ EXE එක update කරගන්න අලුත්ම release එකෙන් file එක බාගන්න.
+මේ workspace එකේ desktop EXE එක සඳහා local Git config තුළ `acs.desktopPath` සහ `acs.desktopDigest` සකසා තියෙනවා. මෙහි `main` එකට commit කළාම post-commit hook එක GitHub release එක පළ වෙනතුරු පැයක් දක්වා රැඳී ඉඳලා ඒ version එක download කරනවා. අලුත් EXE එක සහ කලින් EXE එක පරීක්ෂා කරලා, app එක විවෘතව තිබුණොත් වැහෙනකම් පැය 24ක් දක්වා රැඳී ඉන්නවා. Log එක `.local-check/desktop-update.log` තුළ බලන්න.
 
 PC එකේම build කරන්නත් පුළුවන්.
 
 1. Project එක වෙනස් කළාට පස්සේ එහි `.venv` එක තවම නැත්නම් **Start-ACS-Studio.cmd** එක පාරක් run කරන්න. Build කරන PC එකේ FFmpeg සහ ffprobe තිබිය යුතුයි.
-2. **Build-Standalone.cmd** run කරන්න. අවශ්‍ය Python packages install කරලා PyInstaller එකෙන් `dist\ACS Subtitle Studio.exe` හදනවා.
+2. **Build-Standalone.cmd** run කරන්න. අවශ්‍ය Python packages install කරලා PyInstaller එකෙන් `dist\ACS Subtitle Studio.exe` හදනවා. Automatic Updates සක්‍රිය වෙන්නේ GitHub Actions හරහා version අංකය ඇතුළත් කරලා නිකුත් කළ builds වලයි. ඒ නිසා local development builds වෙනස් වෙන්නේ නැහැ.
 3. කලින් EXE එකෙන් Studio එකක් දුවනවා නම් වැඩ අවසන් කරලා ඒක වහන්න. අලුත් EXE එක කලින් file එක තිබුණු තැනට copy කරන්න. එතකොට දැනට තියෙන desktop shortcut එකත් දිගටම වැඩ කරනවා.
 
 ## Local models

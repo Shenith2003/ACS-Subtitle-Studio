@@ -34,6 +34,11 @@ def publish(exe, tag, sha):
         f"Download **{ASSET}** for Windows 11 x64. Open the EXE directly. "
         "Python, FFmpeg and ffprobe are included. WebView2 Runtime is required. "
         "AI models are downloaded on first use.\n\n"
+        "**Automatic updates on other PCs**\n\n"
+        "Open Updates and choose Connect GitHub on each Windows account. Use a fine-grained "
+        "token with read-only Contents access to this private repository. "
+        "Newer stable releases download when Studio starts and install on normal exit. "
+        "For copies from v1.0.2 or earlier, download this EXE once to get the updater.\n\n"
         f"Built from commit {sha}.\n\nSHA-256 **{digest}**"
     )
     # A retry may find a draft left by an interrupted upload. Never replace a

@@ -16,6 +16,7 @@
     <symbol id="ic-srt" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v7h7M8 13h8m-8 4h5"/></symbol>
     <symbol id="ic-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
     <symbol id="ic-exit" viewBox="0 0 24 24"><path d="M12 2v9M6.2 5.8A9 9 0 1 0 17.8 5.8"/></symbol>
+    <symbol id="ic-update" viewBox="0 0 24 24"><path d="M20 7a9 9 0 1 0 1 8M20 2v5h-5M12 8v9m-4-4 4 4 4-4"/></symbol>
     <symbol id="ic-video" viewBox="0 0 24 24"><path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h15A2.5 2.5 0 0 1 22 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5ZM10 9l5 3-5 3z"/></symbol>
     <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.6.6l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.6-.6l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></symbol>
     <symbol id="ic-expand" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4"/></symbol>
@@ -55,9 +56,42 @@
         <button id="save" class="primary" disabled><svg class="icon" aria-hidden="true"><use href="#ic-save"/></svg>Save SRT</button>
       </div>
       <button id="batch-back" aria-controls="editor-view" hidden><svg class="icon" aria-hidden="true"><use href="#ic-arrow"/></svg>Back to editor</button>
-      <button id="exit" class="exit" title="Stop the local studio" aria-label="Exit"><svg class="icon" aria-hidden="true"><use href="#ic-exit"/></svg><span>Exit</span></button>
+      <div class="window-actions">
+        <button id="updates-open" class="subtle" aria-label="Updates" aria-haspopup="dialog" aria-controls="updates-dialog" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#ic-update"/></svg><span>Updates</span>
+        </button>
+        <button id="exit" class="exit" title="Stop the local studio" aria-label="Exit"><svg class="icon" aria-hidden="true"><use href="#ic-exit"/></svg><span>Exit</span></button>
+      </div>
     </div>
   </header>
+
+  <dialog id="updates-dialog" aria-labelledby="updates-title">
+    <div class="section-heading">
+      <h2 id="updates-title"><svg class="icon" aria-hidden="true"><use href="#ic-update"/></svg>App updates</h2>
+      <button id="updates-close" class="subtle" aria-label="Close updates" autofocus><svg class="icon" aria-hidden="true"><use href="#ic-x"/></svg></button>
+    </div>
+    <div class="progress-panel">
+      <div class="progress-heading">
+        <strong id="updates-status" role="status"></strong>
+        <span id="updates-percent"></span>
+      </div>
+      <progress id="updates-progress" max="100" aria-label="Update download" hidden></progress>
+      <p class="muted" id="updates-message"></p>
+    </div>
+    <div class="updates-settings">
+      <label class="checkbox"><input id="updates-enabled" type="checkbox">Automatically download updates</label>
+      <span class="muted" id="updates-version"></span>
+    </div>
+    <p class="muted" id="updates-setup">Connect once on this PC. Create a fine-grained GitHub token for the private repository
+      <strong>Shenith2003/ACS-Subtitle-Studio</strong> only. Set <strong>Contents</strong> to <strong>Read-only</strong>.
+      Studio saves the token in Windows Credential Manager.</p>
+    <p id="updates-error" role="alert" hidden></p>
+    <div class="updates-actions">
+      <button id="updates-disconnect" class="subtle">Disconnect</button>
+      <button id="updates-connect" class="primary">Connect GitHub</button>
+      <button id="updates-check" class="primary">Check now</button>
+    </div>
+  </dialog>
 
   <main class="workspace" id="editor-view">
     <div class="main-column">

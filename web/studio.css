@@ -103,7 +103,26 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; }
 #batch-open:hover:not(:disabled), #batch-back:hover:not(:disabled) { border-color: #9887ed; background: #353150; }
 #exit { padding-inline: 10px; }
 .header-actions::after { content: ""; width: 1px; height: 22px; background: var(--line); order: 1; margin-left: 6px; }
-.header-actions .exit { order: 2; }
+.window-actions { order: 2; display: flex; gap: 4px; }
+#updates-open { position: relative; padding-inline: 9px; }
+#updates-open[data-state="setup"]::after, #updates-open[data-state="error"]::after,
+#updates-open[data-state="downloading"]::after, #updates-open[data-state="ready"]::after {
+  content: ""; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #151821;
+}
+#updates-open[data-state="downloading"]::after { background: var(--focus); }
+#updates-open[data-state="ready"]::after { background: #67deb3; }
+#updates-open[data-state="ready"], #updates-dialog[data-state="ready"] #updates-status { color: #89dbba; }
+#updates-dialog[open] { display: grid; gap: 16px; overflow-wrap: anywhere; }
+#updates-dialog .section-heading { margin: -6px -10px -6px 0; }
+#updates-dialog p, #updates-version { font-size: .93rem; line-height: 1.55; }
+#updates-dialog strong { color: var(--ink); }
+#updates-dialog[data-state="error"] #updates-message, #updates-error { color: #ffc4b9; }
+#updates-status { font-size: 1rem; }
+#updates-percent { font-variant-numeric: tabular-nums; }
+.updates-settings, .updates-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.updates-actions { border-top: 1px solid var(--border); padding-top: 14px; justify-content: flex-end; }
+#updates-disconnect { margin-right: auto; }
 .workspace {
   margin: auto; width: min(1780px, 100%); padding: var(--gap) var(--pad) 28px;
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(364px, 29vw, 416px);
@@ -383,6 +402,9 @@ kbd { padding: 0 5px; background: #242836; border: 1px solid #3c4355; border-rad
   .header-actions, .editor-actions { gap: 7px; }
   .header-actions button, .header-actions .button { padding-inline: 10px; }
 }
+@media (max-width: 1090px) {
+  #updates-open span { display: none; }
+}
 @media (max-width: 990px) {
   .workspace { grid-template-columns: minmax(0,1fr) 325px; }
   .cue-table-head, .cue-row { grid-template-columns: 24px 100px minmax(0,1fr); }
@@ -404,7 +426,7 @@ kbd { padding: 0 5px; background: #242836; border: 1px solid #3c4355; border-rad
 }
 @media (max-width: 835px) {
   .header-actions .icon { display: none; }
-  #exit .icon, #batch-back .icon { display: block; }
+  #exit .icon, #batch-back .icon, #updates-open .icon { display: block; }
   .workspace { grid-template-columns: minmax(0,1fr); }
   .side-column { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
   .download { grid-column: 1/-1; }
@@ -420,7 +442,8 @@ kbd { padding: 0 5px; background: #242836; border: 1px solid #3c4355; border-rad
   .header-actions:has(#batch-back[hidden]) { display: contents; }
   .header-actions::after { display: none; }
   .editor-actions { grid-area: 2 / 1 / 3 / -1; display: grid; grid-template-columns: 1.18fr 1.14fr 1fr .98fr; gap: 6px; }
-  .app-bar:has(#batch-back[hidden]) .exit { grid-area: 1 / 2; min-height: 32px; }
+  .app-bar:has(#batch-back[hidden]) .window-actions { grid-area: 1 / 2; }
+  .window-actions button { min-height: 32px; }
   .local { display: flex; }
   .app-bar:has(#batch-back:not([hidden])) .local { display: none; }
   .header-actions button, .header-actions .button { padding-inline: 5px; }
@@ -474,6 +497,8 @@ kbd { padding: 0 5px; background: #242836; border: 1px solid #3c4355; border-rad
   .app-bar:has(#batch-back:not([hidden])) { flex-wrap: wrap; }
 }
 @media (max-width: 415px) {
+  .app-bar:has(#updates-open:not([hidden])) .local { display: none; }
+  #updates-open, #exit, #updates-disconnect { padding-inline: 6px; }
   .transport-row .time { order: 4; width: 100%; text-align: center; }
   #volume { width: 66px; }
 }
