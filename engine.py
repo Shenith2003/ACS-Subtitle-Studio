@@ -610,9 +610,9 @@ def adjusted_result(cues, timing):
     return {"cues": adjusted, "sync": summary}
 
 
-if __name__ == "__main__":
+def main(request):
     try:
-        with Path(sys.argv[1]).open(encoding="utf-8") as stream:
+        with Path(request).open(encoding="utf-8") as stream:
             settings = json.load(stream)
         payload = run(settings)
         result = Path(settings["result"])
@@ -625,3 +625,7 @@ if __name__ == "__main__":
             import traceback
             traceback.print_exc()
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

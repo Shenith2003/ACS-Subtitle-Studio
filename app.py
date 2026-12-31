@@ -21,9 +21,10 @@ from subtitles import parse_srt_with_stats, srt_bytes
 
 ROOT = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
-WINDOWLESS = WINDOWS and Path(sys.executable).name.lower() == "pythonw.exe"
+FROZEN = getattr(sys, "frozen", False)
+WINDOWLESS = WINDOWS and (FROZEN or Path(sys.executable).name.lower() == "pythonw.exe")
 # The desktop host uses pythonw. Workers and the Tcl/Tk picker need standard streams.
-PYTHON = str(Path(sys.executable).with_name("python.exe")) if WINDOWLESS else sys.executable
+PYTHON = str(Path(sys.executable).with_name("python.exe")) if WINDOWLESS and not FROZEN else sys.executable
 ASSETS = {
     "": ("index.html", "text/html; charset=utf-8"),
     "studio.css": ("studio.css", "text/css; charset=utf-8"),
@@ -83,6 +84,9 @@ def save_atomic(path, data):
 
 
 def dependencies_installed():
+    if FROZEN:
+        # The EXE contains the engine dependencies. Never run pip from the app.
+        return True
     for requirement in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
         name, version = requirement.split("==")
         try:
@@ -161,7 +165,8 @@ class Job:
                     raise ValueError("AI component setup failed. Check the internet connection and retry.")
             self.config["result"] = str(self.result)
             self.request.write_text(json.dumps(self.config, ensure_ascii=False), encoding="utf-8")
-            code = self.execute([PYTHON, "-u", str(ROOT / "engine.py"), str(self.request)], worker=True)
+            command = [sys.executable, "--worker"] if FROZEN else [PYTHON, "-u", str(ROOT / "engine.py")]
+            code = self.execute([*command, str(self.request)], worker=True)
             with self.lock:
                 if self.result.is_file() and code == 0:
                     self.status = "done"
@@ -226,7 +231,8 @@ class Studio:
             folder = str(self.video["path"].parent) if self.video else default_directory()
             if mode == "folder" and isinstance(initial, str) and initial and Path(initial).is_dir():
                 folder = initial
-            cmd = [PYTHON, str(ROOT / "app.py"), "--pick", mode, folder, name]
+            command = [sys.executable] if FROZEN else [PYTHON, str(ROOT / "app.py")]
+            cmd = [*command, "--pick", mode, folder, name]
             result = subprocess.run(cmd, capture_output=True, **FFMPEG_OPTIONS)
         if result.returncode:
             if mode == "folder":
@@ -590,7 +596,10 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 4 and sys.argv[1] == "--pick":
+    if FROZEN and len(sys.argv) == 3 and sys.argv[1] == "--worker":
+        from engine import main as run_worker
+        run_worker(sys.argv[2])
+    elif len(sys.argv) >= 4 and sys.argv[1] == "--pick":
         pick_file(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
     else:
         try:
@@ -599,5 +608,6 @@ if __name__ == "__main__":
             if not WINDOWLESS:
                 raise
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, f"{error}\n\nTry reopening Start-ACS-Studio.cmd.", "ACS Subtitle Studio", 0x10)
+            hint = "Try reopening ACS Subtitle Studio." if FROZEN else "Try reopening Start-ACS-Studio.cmd."
+            ctypes.windll.user32.MessageBoxW(None, f"{error}\n\n{hint}", "ACS Subtitle Studio", 0x10)
             sys.exit(1)

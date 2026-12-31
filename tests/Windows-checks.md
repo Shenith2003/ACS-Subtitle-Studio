@@ -2,6 +2,16 @@
 
 Tested on Windows 11 Pro x64 with Python 3.12.10, FFmpeg and ffprobe 9.1. Tests used Whisper Small, Auto detect, and Compact translation.
 
+## Standalone EXE
+
+Copied only the EXE into a temporary directory outside the checkout. The working directory was empty and PATH contained only the Windows and System32 directories. The existing per-user model cache was available.
+
+- The packaged editor and a 29.35-second local video opened. Four byte-range requests succeeded on each of the original video and the forced FFmpeg preview.
+- Compact generation wrote six UTF-8 Sinhala cues with one marked for review. Speech timing corrected a delayed SRT by −1.520 seconds. Batch Sync matched two episodes and wrote two synced SRTs.
+- Exit closed the listener and all processes in the test job. The desktop window loaded a clip by argument, then opened a second clip through the native Windows file picker. Play, pause and a five-second seek advanced the displayed position to 00:00:06.067.
+
+This check used the installed WebView2 Runtime. It did not simulate a first-time download on another PC.
+
 ## Desktop window
 
 The desktop shortcut and `Start-ACS-Studio.cmd` both opened a maximized ACS window using WebView2. The launcher returned immediately after starting the window, including when passed a video path containing spaces. The server-only `--no-browser` option still supported session and exit requests.

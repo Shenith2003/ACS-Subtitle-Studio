@@ -2,7 +2,13 @@
 
 Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක් හදන්න, දැනට තියෙන SRT එකක් Auto Sync කරන්න සහ play කරන ගමන් timing හා text හදන්න පුළුවන් local app එකක්.
 
-## Windows එකේ open කරන්න
+## Standalone EXE එකෙන් open කරන්න
+
+**ACS Subtitle Studio.exe** double-click කරන්න. Windows 11 x64 PC එකකට ගෙනියන්න ඒ file එක විතරක් copy කරන්න. Python, FFmpeg, ffprobe සහ editor එක EXE එක ඇතුළේ තියෙනවා. Project folder එක අවශ්‍ය නැහැ. Microsoft Edge WebView2 Runtime එක PC එකේ තියෙන්න ඕන. Open කරන විට තාවකාලික files සූදානම් වෙන්න තත්පර කිහිපයක් ගත වෙනවා.
+
+AI models වෙනම `%LOCALAPPDATA%\ACS-Subtitle-Studio\models` තුළ තැන්පත් වෙනවා. කලින් download කරපු models ඒ Windows account එකේම නැවත භාවිතා කරනවා. අලුත් PC එකක භාවිතා කරන model එක මුල් වතාවේ download කරන්න internet අවශ්‍යයි. Offline භාවිතයට කලින් download කළ `models` folder එකත් ඒ PC එකේ එම ස්ථානයට copy කරන්න පුළුවන්.
+
+## Project folder එකෙන් open කරන්න
 
 1. ZIP එක සම්පූර්ණයෙන් extract කරලා **Start-ACS-Studio.cmd** double-click කරන්න. Studio එක වෙනම Windows desktop window එකක ඇරෙනවා. පළමු වතාවේදී desktop එකට අවශ්‍ය pywebview package එක install කරන්න internet අවශ්‍යයි. Setup එකෙන් පස්සේ console එක ඉබේම වැහෙනවා.
 2. **Open video** ඔබලා MP4, MKV හෝ වෙනත් video එකක් තෝරන්න. PC එකේ තියෙනවා නම් picker එක F:\Download IDM folder එකෙන් පටන් ගන්නවා.
@@ -70,6 +76,12 @@ Timing ගැන විශ්වාසයක් නැත්නම් **Review**
 - දෙබස පටන් ගන්න තැන pause කරලා, cue එක තෝරලා **Set point 1** ඔබන්න. දෙවැනි දෙබසකදී **Set point 2** යොදාගෙන drift එක හදාගන්න.
 - **Save SRT** හෝ **Download SRT** ඔබලා Windows dialog එකෙන් file එක save කරන තැන තෝරන්න.
 - වෙනස්කම් save කළාට පස්සේ **Exit** හෝ window එකේ **×** ඔබන්න. Job එකක් තවමත් ක්‍රියාත්මක නම් ඒක නවත්වන්න කලින් තහවුරු කරන්න අහනවා. වැඩේ දිගටම කරගෙන යන්න **Cancel** තෝරන්න.
+
+## Windows EXE එක නැවත build කරන්න
+
+1. Project එක වෙනස් කළාට පස්සේ එහි `.venv` එක තවම නැත්නම් **Start-ACS-Studio.cmd** එක පාරක් run කරන්න. Build කරන PC එකේ FFmpeg සහ ffprobe තිබිය යුතුයි.
+2. **Build-Standalone.cmd** run කරන්න. අවශ්‍ය Python packages install කරලා PyInstaller එකෙන් `dist\ACS Subtitle Studio.exe` හදනවා.
+3. කලින් EXE එකෙන් Studio එකක් දුවනවා නම් වැඩ අවසන් කරලා ඒක වහන්න. අලුත් EXE එක කලින් file එක තිබුණු තැනට copy කරන්න. එතකොට දැනට තියෙන desktop shortcut එකත් දිගටම වැඩ කරනවා.
 
 ## Local models
 
