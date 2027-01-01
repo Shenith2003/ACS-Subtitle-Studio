@@ -63,7 +63,13 @@ jobs:
       - name: Verify anonymous portable updates from the previous public release
         run: python -B -m tools.check_portable_update
 
-      - name: Publish the verified EXE
+      - name: Build and test the per-user installer
+        shell: cmd
+        run: |
+          python -B tools\build_installer.py || exit /b 1
+          python -B tests\check_installer.py "dist\ACS-Subtitle-Studio-Setup.exe" "dist\ACS Subtitle Studio.exe"
+
+      - name: Publish the verified installer and portable EXE
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -B tools/publish_windows.py

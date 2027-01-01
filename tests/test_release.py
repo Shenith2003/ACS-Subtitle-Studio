@@ -13,12 +13,16 @@ class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.exe = Path(self.enterContext(tempfile.TemporaryDirectory())) / "ACS Subtitle Studio.exe"
         self.exe.write_bytes(b"test build")
+        self.setup = self.exe.with_name(windows.SETUP)
+        self.setup.write_bytes(b"test installer")
+        self.files = {windows.ASSET: self.exe, windows.SETUP: self.setup}
         self.sha = "a" * 40
         self.tag = "v1.0.1"
         self.info = {"isDraft": True, "targetCommitish": self.sha, "url": "test", "assets": []}
-        self.asset = {
-            "name": windows.ASSET, "state": "uploaded", "size": self.exe.stat().st_size,
-            "digest": "sha256:" + hashlib.sha256(self.exe.read_bytes()).hexdigest(),
+        self.assets = {
+            name: {"name": name, "state": "uploaded", "size": path.stat().st_size,
+                   "digest": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()}
+            for name, path in self.files.items()
         }
         self.commands = []
         self.current = self.sha
@@ -35,20 +39,48 @@ class ReleaseTests(unittest.TestCase):
             return json.dumps(self.info)
         if args[1] == "upload":
             self.assertTrue(self.info["isDraft"])
-            self.assertEqual(Path(args[3]).read_bytes(), self.exe.read_bytes())
-            self.info["assets"] = [self.asset]
+            upload = Path(args[3])
+            self.assertEqual(upload.read_bytes(), self.files[upload.name].read_bytes())
+            self.info["assets"] = [a for a in self.info["assets"] if a["name"] != upload.name]
+            self.info["assets"].append(self.assets[upload.name])
         return ""
 
-    def test_retry_verifies_draft_before_publishing(self):
+    def test_publish_both_downloads_and_checksums(self):
         windows.publish(self.exe, self.tag, self.sha)
         self.assertEqual(self.commands[-1][:2], ("release", "edit"))
         self.assertIn("--latest=true", self.commands[-1])
+        notes = self.commands[-1][self.commands[-1].index("--notes") + 1]
+        self.assertEqual(len(self.info["assets"]), 2)
+        for name, asset in self.assets.items():
+            self.assertIn(name, notes)
+            self.assertIn(asset["digest"].removeprefix("sha256:"), notes)
+
+    def test_retry_keeps_verified_portable_and_replaces_incomplete_setup(self):
+        self.info["assets"] = [self.assets[windows.ASSET], dict(self.assets[windows.SETUP], state="new")]
+        windows.publish(self.exe, self.tag, self.sha)
+        uploads = [Path(cmd[3]).name for cmd in self.commands if cmd[1] == "upload"]
+        self.assertEqual(uploads, [windows.SETUP])
+        self.assertEqual(self.commands[-1][:2], ("release", "edit"))
 
     def test_checksum_mismatch_cannot_publish(self):
-        self.asset["digest"] = "sha256:incorrect"
+        self.assets[windows.ASSET]["digest"] = "sha256:incorrect"
         with self.assertRaisesRegex(RuntimeError, "verification failed"):
             windows.publish(self.exe, self.tag, self.sha)
         self.assertFalse(any("edit" in cmd for cmd in self.commands))
+
+    def test_wrong_setup_size_or_digest_cannot_publish(self):
+        for change in (dict(size=1), dict(digest="sha256:incorrect")):
+            with self.subTest(change=change):
+                asset = self.assets[windows.SETUP]
+                with patch.dict(asset, change), self.assertRaisesRegex(RuntimeError, windows.SETUP):
+                    windows.publish(self.exe, self.tag, self.sha)
+                self.assertFalse(any("edit" in cmd for cmd in self.commands))
+
+    def test_no_release_without_local_setup(self):
+        self.setup.unlink()
+        with self.assertRaises(FileNotFoundError):
+            windows.publish(self.exe, self.tag, self.sha)
+        self.assertFalse(self.commands)
 
     def test_old_build_cannot_replace_latest(self):
         self.current = "b" * 40

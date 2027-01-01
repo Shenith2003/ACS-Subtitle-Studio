@@ -2,11 +2,23 @@
 
 Windows 11 PC එකේ movie හෝ episode සඳහා Sinhala SRT එකක් හදන්න, දැනට තියෙන SRT එකක් Auto Sync කරන්න සහ play කරන ගමන් timing හා text හදන්න පුළුවන් local app එකක්.
 
-## Standalone EXE එකෙන් open කරන්න
+## Windows 11 x64 සඳහා Studio ලබාගන්න
 
-[අලුත්ම Windows EXE එක download කරන්න](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest/download/ACS-Subtitle-Studio.exe). GitHub account එකක් හෝ token එකක් අවශ්‍ය නැහැ.
+**[Setup එක බාගන්න](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest/download/ACS-Subtitle-Studio-Setup.exe)** · **[Portable EXE එක බාගන්න](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest/download/ACS-Subtitle-Studio.exe)**
 
-**ACS Subtitle Studio.exe** double-click කරන්න. Windows 11 x64 PC එකකට ගෙනියන්න ඒ file එක විතරක් copy කරන්න. Python, FFmpeg, ffprobe සහ editor එක EXE එක ඇතුළේ තියෙනවා. Project folder එක අවශ්‍ය නැහැ. Microsoft Edge WebView2 Runtime එක PC එකේ තියෙන්න ඕන. Open කරන විට තාවකාලික files සූදානම් වෙන්න තත්පර කිහිපයක් ගත වෙනවා.
+Files දෙකෙන් එකක් තෝරන්න. දෙකේම Python, FFmpeg, ffprobe සහ editor එක ඇතුළත්. Project folder එකක්, GitHub account එකක් හෝ token එකක් අවශ්‍ය නැහැ. PC එකේ [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) තියෙන්න ඕන.
+
+### Setup එකෙන් install කරන්න
+
+1. **ACS-Subtitle-Studio-Setup.exe** double-click කරන්න. දැනට sign in වෙලා තියෙන Windows account එකට Studio install වෙනවා. සාමාන්‍යයෙන් Administrator අවසර අවශ්‍ය නැහැ.
+2. Install කරන folder එක තෝරන්න. පෙරනිමිය `%LOCALAPPDATA%\Programs\ACS Subtitle Studio` යි. Desktop shortcut එකක් ඕන නම් **Create a desktop shortcut** තෝරන්න. ඒ නමින් දැනටමත් shortcut එකක් තියෙනවා නම් එය වෙනස් වෙන්නේ නැහැ.
+3. **Install** සහ **Finish** ඔබන්න. පසුව Start menu එකේ **ACS Subtitle Studio** හරහා විවෘත කරන්න. WebView2 නැති PC එකක Setup එක අවසානයේ Microsoft download page එකට යන්න පුළුවන්.
+
+ඉවත් කරන්න **Settings → Apps → Installed apps → ACS Subtitle Studio → Uninstall** භාවිතා කරන්න. Videos, SRT files සහ Portable EXE එකත් භාවිතා කරන AI models තබාගන්නවා.
+
+### Portable EXE එකෙන් open කරන්න
+
+**ACS-Subtitle-Studio.exe** එක පමණක් ඔයාට files ලියන්න පුළුවන් folder එකකට copy කරලා double-click කරන්න. Open කරන විට තාවකාලික files සූදානම් වෙන්න තත්පර කිහිපයක් ගත වෙනවා.
 
 ## පළමු වතාවේ AI models බාගැනීම
 
@@ -21,7 +33,7 @@ Studio එක මුලින්ම ඇරෙන විට **AI models 6ම** �
 
 `v1.0.3` හෝ ඊට පරණ EXE එකක් තියෙනවා නම් [අලුත්ම release එක](https://github.com/Shenith2003/ACS-Subtitle-Studio/releases/latest) එක වතාවක් copy කරන්න. EXE එක තබන්නෙ ඔයාට files ලියන්න පුළුවන් folder එකකයි. අලුත් EXE එක කලින් save කළ GitHub token කියවන්නේ නැහැ.
 
-1. EXE එක double-click කරන්න. මුල් වතාවේ ඉඳන්ම Studio එක ඇරෙන විට GitHub එකේ අලුත් stable release එකක් තිබේද බලනවා. තියෙනවා නම් ඒක පසුබිමේ download වෙනවා.
+1. Install කරපු Studio එක හෝ portable EXE එක අරින්න. GitHub එකේ අලුත් stable release එකක් තියෙනවා නම් ඒක පසුබිමේ download වෙනවා. හැම update එකටම Setup එක නැවත run කරන්න අවශ්‍ය නැහැ.
 2. **Updates** තුළින් download එකේ ප්‍රගතිය සහ දැනට තියෙන version එක බලන්න පුළුවන්. Download එකේ ප්‍රමාණය සහ SHA-256 අගය තහවුරු කළාම **Ready to install** පෙන්වනවා.
 3. වැඩ අවසන් කරලා වෙනස්කම් save කළාට පස්සේ Studio එක වහන්න. ඊළඟ වතාවේ ඒ EXE එකම අලුත් version එකෙන් ඇරෙනවා.
 
@@ -100,7 +112,7 @@ Timing ගැන විශ්වාසයක් නැත්නම් **Review**
 
 ## Windows EXE එක නැවත build කරන්න
 
-GitHub එකේ `main` branch එකට push කළ විට [Windows release](https://github.com/Shenith2003/ACS-Subtitle-Studio/actions/workflows/windows-release.yml) workflow එක EXE එක build කරලා tests දුවනවා. Tests සමත් වුණාම GitHub එකට upload කරපු file එකේ ප්‍රමාණය සහ SHA-256 අගය පරීක්ෂා කරලා අලුත් version එක publish කරනවා. අසාර්ථක වුණොත් Actions එකේ ඒ run එකේ log බලලා **Re-run failed jobs** භාවිතා කරන්න පුළුවන්.
+GitHub එකේ `main` branch එකට push කළ විට [Windows release](https://github.com/Shenith2003/ACS-Subtitle-Studio/actions/workflows/windows-release.yml) workflow එක portable EXE එකත් ඒකම ඇතුළත් Setup එකත් හදනවා. Install, shortcuts, uninstall සහ අනෙක් tests සමත් වූ පසු GitHub එකට upload කළ files දෙකේම ප්‍රමාණ සහ SHA-256 අගයන් පරීක්ෂා කරලා release එක publish කරනවා. අසාර්ථක වුණොත් Actions එකේ ඒ run එකේ log බලලා **Re-run failed jobs** භාවිතා කරන්න පුළුවන්.
 
 මේ workspace එකේ desktop EXE එක සඳහා local Git config තුළ `acs.desktopPath` සහ `acs.desktopDigest` සකසා තියෙනවා. මෙහි `main` එකට commit කළාම post-commit hook එක GitHub release එක පළ වෙනතුරු පැයක් දක්වා රැඳී ඉඳලා ඒ version එක download කරනවා. අලුත් EXE එක සහ කලින් EXE එක පරීක්ෂා කරලා, app එක විවෘතව තිබුණොත් වැහෙනකම් පැය 24ක් දක්වා රැඳී ඉන්නවා. Log එක `.local-check/desktop-update.log` තුළ බලන්න.
 
@@ -108,7 +120,7 @@ PC එකේම build කරන්නත් පුළුවන්.
 
 1. Project එක වෙනස් කළාට පස්සේ එහි `.venv` එක තවම නැත්නම් **Start-ACS-Studio.cmd** එක පාරක් run කරන්න. Build කරන PC එකේ FFmpeg සහ ffprobe තිබිය යුතුයි.
 2. **Build-Standalone.cmd** run කරන්න. අවශ්‍ය Python packages install කරලා PyInstaller එකෙන් `dist\ACS Subtitle Studio.exe` හදනවා. Automatic Updates සක්‍රිය වෙන්නේ GitHub Actions හරහා version අංකය ඇතුළත් කරලා නිකුත් කළ builds වලයි. ඒ නිසා local development builds වෙනස් වෙන්නේ නැහැ.
-3. කලින් EXE එකෙන් Studio එකක් දුවනවා නම් වැඩ අවසන් කරලා ඒක වහන්න. අලුත් EXE එක කලින් file එක තිබුණු තැනට copy කරන්න. එතකොට දැනට තියෙන desktop shortcut එකත් දිගටම වැඩ කරනවා.
+3. Setup එකත් අවශ්‍ය නම් `rtk proxy .\.venv\Scripts\python.exe -B tools\build_installer.py` run කරන්න. මේ script එක [Inno Setup 6.7.4](https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4) download කර SHA-256 අගය තහවුරු කරලා තාවකාලිකව භාවිතා කරනවා. ප්‍රතිඵලය `dist\ACS-Subtitle-Studio-Setup.exe` තුළ තියෙනවා.
 
 ## Local models
 

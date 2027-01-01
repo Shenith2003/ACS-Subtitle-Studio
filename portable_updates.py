@@ -95,6 +95,21 @@ def replace_executable(target, candidate, backup):
         raise error
 
 
+def update_installed_version(target, tag):
+    """Refresh Windows Installed apps only for the copy owned by Setup."""
+    if os.name != "nt" or target.name != "ACS Subtitle Studio.exe":
+        return
+    import winreg
+    path = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ACSSubtitleStudio_is1"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as key:
+            folder = winreg.QueryValueEx(key, "InstallLocation")[0]
+            if isinstance(folder, str) and Path(folder) == target.parent:
+                winreg.SetValueEx(key, "DisplayVersion", 0, winreg.REG_SZ, tag.removeprefix("v"))
+    except OSError:
+        pass  # A portable copy has no installation record.
+
+
 class Updater:
     def __init__(self, target, version, settings):
         self.target = target
@@ -195,6 +210,7 @@ class Updater:
         with self.lock:
             self.generation += 1
             pending, self.pending = self.pending, None
+            tag = self.status["latest"]
         if not pending:
             return
         stream, expected = pending
@@ -219,6 +235,7 @@ class Updater:
                 raise UpdateError("The installed EXE changed. Open Studio again to check its version.")
             self.receipt.write_text(file_digest(self.target), encoding="ascii")
             replace_executable(self.target, candidate, self.backup)
+            update_installed_version(self.target, tag)
         finally:
             if candidate is not None:
                 candidate.unlink(missing_ok=True)

@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 ASSET = "ACS-Subtitle-Studio.exe"
+SETUP = "ACS-Subtitle-Studio-Setup.exe"
 
 
 def gh(*args):
@@ -19,28 +20,36 @@ def release(tag):
     return json.loads(gh("release", "view", tag, "--json", "targetCommitish,isDraft,assets,url"))
 
 
-def matches(info, size, digest):
-    return any(asset["name"] == ASSET and asset["state"] == "uploaded"
+def fingerprint(path):
+    with path.open("rb") as stream:
+        return path.stat().st_size, hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def matches(info, name, size, digest):
+    return any(asset["name"] == name and asset["state"] == "uploaded"
                and asset["size"] == size and asset["digest"] == "sha256:" + digest
                for asset in info["assets"])
 
 
 def publish(exe, tag, sha):
-    size = exe.stat().st_size
-    with exe.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    files = {ASSET: exe, SETUP: exe.with_name(SETUP)}
+    expected = {name: fingerprint(path) for name, path in files.items()}
     title = f"ACS Subtitle Studio {tag} for Windows"
     notes = (
-        f"Download **{ASSET}** for Windows 11 x64. Open the EXE directly. "
-        "Python, FFmpeg and ffprobe are included. WebView2 Runtime is required. "
+        "**Choose one download for Windows 11 x64**\n\n"
+        f"- **{SETUP}** installs Studio for your Windows account with a Start Menu shortcut "
+        "and an optional Desktop shortcut. Uninstall it from Windows Settings.\n"
+        f"- **{ASSET}** is portable. Copy it to a writable folder and open it directly.\n\n"
+        "Both include Python, FFmpeg and ffprobe. WebView2 Runtime is required. "
         "On first launch, Studio downloads all six AI models in the background "
         "(4.54 GB on a new PC). Open **Models** to see progress, pause or resume. "
         "Previously downloaded models are reused.\n\n"
-        "**Automatic updates on other PCs**\n\n"
-        "Copy the EXE to a writable folder and open it. No GitHub account, token or setup is required. "
+        "**Automatic updates**\n\n"
+        "Neither version requires a GitHub account or token. "
         "Newer stable releases download when Studio starts and install on normal exit. "
         "If you have v1.0.3 or earlier, replace the old EXE once to switch to public updates.\n\n"
-        f"Built from commit {sha}.\n\nSHA-256 **{digest}**"
+        f"Built from commit {sha}.\n\n**SHA-256**\n\n"
+        + "\n".join(f"- {name} `{digest}`" for name, (_, digest) in expected.items())
     )
     # A retry may find a draft left by an interrupted upload. Never replace a
     # published binary, or reuse a tag associated with another commit.
@@ -54,11 +63,20 @@ def publish(exe, tag, sha):
         print("Already published", info["url"])
         return
 
-    if not matches(info, size, digest):
-        shutil.copyfile(exe, exe.with_name(ASSET))
-        gh("release", "upload", tag, str(exe.with_name(ASSET)), "--clobber")
-        if not matches(release(tag), size, digest):
-            raise RuntimeError("GitHub asset verification failed. The release remains a draft.")
+    for name, path in files.items():
+        if matches(info, name, *expected[name]):
+            continue
+        upload = path.with_name(name)
+        if upload != path:
+            shutil.copyfile(path, upload)
+        gh("release", "upload", tag, str(upload), "--clobber")
+        info = release(tag)
+        if info["targetCommitish"] != sha or not info["isDraft"]:
+            raise RuntimeError("Release changed during upload")
+    # Confirm both assets in the same GitHub response, including any reused uploads.
+    for name, signature in expected.items():
+        if not matches(info, name, *signature):
+            raise RuntimeError(f"GitHub asset verification failed for {name}. The release remains a draft.")
     current = gh("api", "repos/{owner}/{repo}/commits/main", "--jq", ".sha")
     latest = "true" if current == sha else "false"
     print(gh("release", "edit", tag, "--notes", notes, "--draft=false", "--latest=" + latest))

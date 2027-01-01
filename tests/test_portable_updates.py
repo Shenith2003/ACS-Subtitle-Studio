@@ -63,6 +63,27 @@ class PortableUpdateTests(unittest.TestCase):
         self.updater.action("disable")
         self.assertEqual(self.wait(), "disabled")
 
+    def test_setup_asset_is_never_installed_as_the_application(self):
+        self.release["assets"].insert(0, dict(self.asset, name="ACS-Subtitle-Studio-Setup.exe", id=999))
+        self.assertEqual(self.open(), "ready")
+        self.assertEqual(self.http.call_args.args[0], "/assets/123")
+        self.updater.action("disable")
+        self.assertEqual(self.wait(), "disabled")
+
+    @unittest.skipUnless(os.name == "nt", "Windows Installed apps")
+    def test_update_only_changes_matching_installation(self):
+        import winreg
+        target = self.root / "ACS Subtitle Studio.exe"
+        with (patch.object(winreg, "OpenKey") as opened,
+              patch.object(winreg, "QueryValueEx", return_value=(str(self.root), winreg.REG_SZ)),
+              patch.object(winreg, "SetValueEx") as write):
+            updates.update_installed_version(self.exe, "v1.0.10")
+            updates.update_installed_version(self.root / "portable" / target.name, "v1.0.10")
+            write.assert_not_called()
+            updates.update_installed_version(target, "v1.0.10")
+            write.assert_called_once_with(opened.return_value.__enter__.return_value,
+                                          "DisplayVersion", 0, winreg.REG_SZ, "1.0.10")
+
     def test_disabled_does_not_contact_github(self):
         (self.root / "updates-disabled").touch()
         self.assertEqual(self.open(), "disabled")
